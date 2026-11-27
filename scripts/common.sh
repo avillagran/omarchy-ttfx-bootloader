@@ -134,8 +134,16 @@ record_installed_hashes() {
   mv -f -- "$installed_hashes.new" "$installed_hashes"
 }
 
+# Omarchy 4.6 rebuilds for Limine and systemd-boot through omarchy-boot-rebuild;
+# earlier releases and machines with neither loader rebuild directly.
 rebuild_boot_images() {
-  if [[ -x /usr/bin/limine-mkinitcpio ]]; then
+  if [[ -x /usr/bin/omarchy-boot-backend ]]; then
+    if [[ $(/usr/bin/omarchy-boot-backend) == none ]]; then
+      /usr/bin/mkinitcpio -P
+    else
+      /usr/bin/omarchy-boot-rebuild
+    fi
+  elif [[ -x /usr/bin/limine-mkinitcpio ]]; then
     /usr/bin/limine-mkinitcpio
   else
     /usr/bin/mkinitcpio -P
