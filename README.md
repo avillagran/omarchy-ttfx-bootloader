@@ -1,6 +1,6 @@
 # Omarchy TTFX Bootloader
 
-Native TTFX animation for Omarchy's Plymouth boot and LUKS unlock screen, for Omarchy 4.5 on x86_64 and aarch64.
+Native TTFX animation for Omarchy's Plymouth boot and LUKS unlock screen, for Omarchy 4.5 and 4.6 on x86_64 and aarch64, handed to the desktop without a blank frame.
 
 The boot integration targets Omarchy quattro (base `6194f4606`) with the
 TTFX 0.5.1 engine.
@@ -8,6 +8,26 @@ TTFX 0.5.1 engine.
 ![Boot preview: Limine, the TTFX Decrypt unlock screen, a wrong password, the unlock and the reverse outro](docs/screenshots/boot.gif)
 
 [Full boot video](https://github.com/avillagran/omarchy-ttfx-bootloader/releases/download/plymouth-ttfx-26.134.222-r2/omarchy-ttfx-boot-qemu.mp4) (Omarchy 4.5 in QEMU, wrong password included).
+
+### On real hardware: from the firmware to the desktop
+
+A MacBook Pro 16" M2 Pro on Omarchy 4.6, filmed with a phone: m1n1's mark, the Decrypt unlock screen, the password, the reverse outro and the desktop. [Full video](https://github.com/avillagran/omarchy-ttfx-bootloader/releases/download/plymouth-ttfx-26.134.222-r3/omarchy-ttfx-boot-m2.mp4).
+
+![Encrypted boot of an M2 MacBook Pro from the firmware mark to the desktop](docs/screenshots/m2-boot.gif)
+
+The handoff, frame by frame: the logo plays backwards to the plain background and the desktop fades in from it. No black or blank frame, no console and no cursor in between.
+
+![The reverse outro ends on the plain background and the desktop fades in from it](docs/screenshots/m2-handoff-strip.jpg)
+
+| Firmware hold (m1n1's mark) | Decrypt while the password is asked |
+|---|---|
+| ![Static mark where m1n1 drew its logo](docs/screenshots/m2-firmware-hold.jpg) | ![Decrypt animation with the LUKS prompt](docs/screenshots/m2-decrypt.jpg) |
+| **Password typed** | **Unlocked** |
+| ![Password bullets under the resolving logo](docs/screenshots/m2-password.jpg) | ![Logo resolved after unlock](docs/screenshots/m2-unlocked.jpg) |
+| **Reverse outro** | **Desktop** |
+| ![The logo dissolving back into the background](docs/screenshots/m2-outro.jpg) | ![The desktop right after the handoff](docs/screenshots/m2-desktop.jpg) |
+
+### In QEMU
 
 | Limine during its timeout | Limine menu after a key press |
 |---|---|
@@ -33,13 +53,13 @@ curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-ttfx-bootloader/
 
 The installer downloads a pinned source archive and checks its sha256. It then:
 
-- installs the few Arch packages it needs: `plymouth`, `pkgconf`, `python`, `file` and `binutils`. `--build` also needs `base-devel`, and Rust if neither root nor you have a working toolchain (`~/.cargo/bin`);
-- by default, downloads the prebuilt module for the machine's architecture from the GitHub release named in `prebuilt/manifest`, and checks it against the sha256 pinned there. `--build` compiles it instead from vendored TTFX 0.5.1;
+- installs the few Arch packages it needs: `plymouth`, `pkgconf`, `python`, `file` and `binutils`. `--build` also needs `base-devel`, `wayland` and `wayland-protocols`, and Rust if neither root nor you have a working toolchain (`~/.cargo/bin`);
+- by default, downloads the prebuilt module and continuity client for the machine's architecture from the GitHub release named in `prebuilt/manifest`, and checks it against the sha256 pinned there. `--build` compiles it instead from vendored TTFX 0.5.1;
 - activates the `omarchy` theme;
 - rebuilds the UKI or initramfs and checks that the new image carries the module.
 - themes the bootloader (Limine or GRUB) with the same Omarchy mark Plymouth shows, so the picture stays put from the bootloader to the unlock screen.
 
-When the splash ends, the logo animation plays backwards until only the background is left, the colour the desktop starts on, so there is no black blink between Plymouth and Hyprland. On Apple Silicon a static mark covers the seconds before the native display driver takes over, placed where m1n1 draws its logo.
+When the splash ends, the logo animation plays backwards until only the background is left. On Apple Silicon a static mark covers the seconds before the native display driver takes over, placed where m1n1 draws its logo.
 
 Omarchy boots Limine with `quiet: yes`, which draws nothing during its one-second timeout. The installer adds `quiet_wallpaper` to `/boot/limine.conf`; a Limine built with [`patches/limine-quiet-wallpaper.patch`](patches/limine-quiet-wallpaper.patch) then shows the mark and "Press any key for boot options" during the timeout, and raises the mark above the entries when the menu opens. A stock Limine ignores the key. The patched package is proposed to Omarchy in omacom/omarchy-pkgs.
 
@@ -59,7 +79,15 @@ The menu entries go into your `~/.config/omarchy/extensions/omarchy-menu.jsonc` 
 
 The runtime helpers are installed in `/usr/share/omarchy/bin`, `/usr/local/bin` and `/usr/bin`.
 
-At the end of boot, Plymouth gives up the display before it quits, and leaves its last frame on screen until the desktop draws over it. The renderer of the `omarchy-audio-background` plugin is its own and is not touched.
+### Handoff to the desktop
+
+The splash's last frame stays on screen until the desktop is ready, with no blank frame, console or cursor in between:
+
+- **Plymouth only deactivates** when the login starts, as GDM does: it stops drawing but keeps the display open, so its last frame stays scanned out and the kernel never restores the console over it. `omarchy-plymouth-reap` quits Plymouth as soon as the compositor has drawn its own frame (20 seconds at most).
+- **A continuity client** (`/usr/lib/omarchy/plymouth/omarchy-plymouth-continuity`) shows that frame as an overlay from Hyprland's first frame until the wallpaper intro plays, then fades out. Hyprland starts it from a block in your `~/.config/hypr/autostart.lua` between `-- omarchy-ttfx-bootloader:start` and `:end` markers, edited as your user like the menu block. `/usr/share/omarchy/default/hypr/plymouth-handoff.lua` holds its layer rules.
+- **Hyprland adopts the frame.** With Omarchy's aquamarine (0.16.0-1.2 or later) and Hyprland (0.57.2-9 or later), `/usr/share/uwsm/env.d/20-omarchy-ttfx-adopt` lets Hyprland take over the lit display without a mode set, only for the first session of each boot. Older builds skip this and show one short black frame when Hyprland starts.
+
+The client and module come prebuilt for both architectures, pinned by sha256 like the module. The renderer of the `omarchy-audio-background` plugin is its own and is not touched.
 
 An `omarchy-settings` update may put the stock Plymouth theme back. Run the installer again afterwards. A failed install or reinstall restores its pre-attempt snapshot; publication is serialized with effect and branding commands through the shared Plymouth lock. Pre-attempt snapshots are retained under `/var/tmp` for inspection.
 
@@ -75,7 +103,7 @@ Uninstall restores the original of each file only if the file is still exactly w
 
 It also:
 
-- removes the menu block;
+- removes the menu block and the Hyprland autostart block;
 - restores the previous Plymouth theme;
 - rebuilds the boot images.
 
@@ -83,7 +111,7 @@ An install made by the 2026-09 installer must be upgraded by running the current
 
 ## Prebuilt modules
 
-`scripts/build-prebuilt.sh` builds both release modules from a clean commit inside rootless Arch containers. aarch64 runs under qemu-user, so the host needs `qemu-user-static` binfmt. The script prints each module's sha256 and records the toolchain versions in `build-info.txt`. Publish the modules as assets of a GitHub release, write that release URL and the sha256 values into `prebuilt/manifest`, and re-pin the one-liner to the commit that carries the manifest.
+`scripts/build-prebuilt.sh` builds both release modules and continuity clients from a clean commit inside rootless Arch containers. aarch64 runs under qemu-user, so the host needs `qemu-user-static` binfmt. The script prints each module's sha256 and records the toolchain versions in `build-info.txt`. Publish the modules as assets of a GitHub release, write that release URL and the sha256 values into `prebuilt/manifest`, and re-pin the one-liner to the commit that carries the manifest.
 
 ## Local verification
 
