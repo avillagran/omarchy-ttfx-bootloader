@@ -9,6 +9,9 @@ recovery_theme_dir=/usr/share/plymouth/themes/omarchy-static
 # file first under /var/lib/omarchy-boot-theme and --remove restores them.
 boot_theme_share=/usr/share/omarchy/boot-theme
 boot_theme_apply=$boot_theme_share/omarchy-boot-theme-apply
+# The desktop side of the boot handoff: the continuity client and its
+# launcher, where omarchy-plymouth-handoff looks for them.
+continuity_dir=/usr/lib/omarchy/plymouth
 transaction_dir=
 transaction_ready=false
 runtime_commands=(
@@ -39,6 +42,12 @@ managed_files() {
     /etc/systemd/system/plymouth-quit.service.d/20-ttfx-deactivate.conf \
     /etc/systemd/system/omarchy-plymouth-reap.service \
     /etc/systemd/system/omarchy-plymouth-reap.timer \
+    /usr/share/omarchy/bin/omarchy-plymouth-handoff \
+    /usr/share/omarchy/bin/omarchy-plymouth-reap \
+    /usr/share/omarchy/default/hypr/plymouth-handoff.lua \
+    /usr/share/uwsm/env.d/20-omarchy-ttfx-adopt \
+    "$continuity_dir/omarchy-plymouth-continuity" \
+    "$continuity_dir/omarchy-plymouth-continuity-run" \
     "$boot_theme_share/omarchy-boot-theme" \
     "$boot_theme_share/omarchy-boot-theme-apply" \
     "$boot_theme_share/logo-finals.txt" \
@@ -231,7 +240,7 @@ read_prebuilt_manifest() {
       abi) [[ $value =~ ^[0-9]+(\.[0-9]+)+$ ]] && prebuilt_abi=$value ;;
       release) [[ $value == https://github.com/* ]] && prebuilt_release=$value ;;
       source_commit) [[ $value =~ ^[0-9a-f]{40}$ ]] && prebuilt_commit=$value ;;
-      x86_64|aarch64) [[ $value =~ ^[0-9a-f]{64}$ ]] && prebuilt_sha256[$key]=$value ;;
+      x86_64|aarch64|continuity_x86_64|continuity_aarch64) [[ $value =~ ^[0-9a-f]{64}$ ]] && prebuilt_sha256[$key]=$value ;;
     esac
   done <"$manifest"
   [[ -n $prebuilt_abi && -n $prebuilt_release && -n $prebuilt_commit ]] ||

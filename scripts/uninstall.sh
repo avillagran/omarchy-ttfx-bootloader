@@ -19,6 +19,7 @@ fi
 invoking_user=$(<"$state_dir/invoking-user")
 user_home=$(<"$state_dir/user-home")
 menu_extension="$user_home/.config/omarchy/extensions/omarchy-menu.jsonc"
+hypr_autostart="$user_home/.config/hypr/autostart.lua"
 
 # Give back only what is still exactly as the install left it. A file changed
 # since, for example by an omarchy-settings update, already is someone
@@ -57,6 +58,7 @@ if [[ $(plymouth-set-default-theme) != "$previous_theme" ]]; then
   plymouth-set-default-theme "$previous_theme"
 fi
 rmdir --ignore-fail-on-non-empty /etc/systemd/system/plymouth-quit.service.d 2>/dev/null || true
+rmdir --ignore-fail-on-non-empty "$continuity_dir" 2>/dev/null || true
 rmdir --ignore-fail-on-non-empty "$boot_theme_share/grub.d" "$boot_theme_share" 2>/dev/null || true
 systemctl daemon-reload
 rebuild_boot_images
@@ -64,6 +66,8 @@ rebuild_boot_images
 if [[ -n $invoking_user && -d $user_home ]]; then
   runuser -u "$invoking_user" -- python3 "$root/scripts/menu-extension.py" remove "$menu_extension" ||
     echo "The Bootloader entries stay in $menu_extension; remove them by hand." >&2
+  runuser -u "$invoking_user" -- python3 "$root/scripts/hypr-block.py" remove "$hypr_autostart" ||
+    echo "The boot handoff block stays in $hypr_autostart; remove it by hand." >&2
 fi
 
 rm -rf -- "$state_dir"

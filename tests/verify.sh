@@ -9,7 +9,7 @@ for command in cargo gcc python3 node strace pkg-config; do
 done
 pkg-config --exists ply-splash-core ply-splash-graphics
 printf 'Verification host: %s (%s)\n' "$(hostname)" "$(uname -m)"
-for test in installer-static install-transaction-test prebuilt-manifest-test kbd-order-test menu-extension-test \
+for test in installer-static install-transaction-test prebuilt-manifest-test kbd-order-test menu-extension-test hypr-block-test \
   shell.d/plymouth-effect-switcher-test shell.d/plymouth-native-install-test \
   shell.d/plymouth-native-package-test; do
   bash "tests/$test.sh"
@@ -24,9 +24,13 @@ done
   bash tests/embedded-smoke.sh
 )
 bash native/plymouth-ttfx-plugin/tests/run.sh
+bash native/plymouth-ttfx-continuity/tests/run.sh
 artifacts=$(mktemp -d "$TMPDIR/ttfx-verified-module.XXXXXXXX")
-bash bin/omarchy-plymouth-ttfx-build build --output "$artifacts/ttfx-plymouth.so"
-bash bin/omarchy-plymouth-ttfx-build stage --module "$artifacts/ttfx-plymouth.so" --destdir "$artifacts/stage"
+bash bin/omarchy-plymouth-ttfx-build build --output "$artifacts/ttfx-plymouth.so" \
+  --continuity-output "$artifacts/omarchy-plymouth-continuity"
+bash bin/omarchy-plymouth-ttfx-build stage --module "$artifacts/ttfx-plymouth.so" --destdir "$artifacts/stage" \
+  --continuity "$artifacts/omarchy-plymouth-continuity"
 cmp "$artifacts/ttfx-plymouth.so" "$artifacts/stage/usr/lib/plymouth/ttfx-plymouth.so"
+cmp "$artifacts/omarchy-plymouth-continuity" "$artifacts/stage/usr/lib/omarchy/plymouth/omarchy-plymouth-continuity"
 printf 'Verified module and staging: %s\n' "$artifacts"
 printf 'Rootless verification: PASS\n'

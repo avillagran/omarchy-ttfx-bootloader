@@ -48,6 +48,7 @@ user_home=$(getent passwd "$invoking_user" | cut -d: -f6)
 [[ -n $user_home && -d $user_home ]] || { echo "Could not resolve the invoking user's home." >&2; exit 1; }
 user_group=$(id -gn "$invoking_user")
 menu_extension="$user_home/.config/omarchy/extensions/omarchy-menu.jsonc"
+hypr_autostart="$user_home/.config/hypr/autostart.lua"
 
 restore_initial_state() {
   if ! $committed; then
@@ -73,7 +74,8 @@ trap on_failure ERR HUP INT TERM EXIT
 # with file, nm, readelf and ldd, and checks the ABI with pkgconf.
 missing=()
 required=(plymouth pkgconf python file binutils)
-$build_mode && required+=(base-devel)
+# The continuity client is built from source too in build mode.
+$build_mode && required+=(base-devel wayland wayland-protocols)
 for package in "${required[@]}"; do
   pacman -Q "$package" >/dev/null 2>&1 || missing+=("$package")
 done
@@ -96,6 +98,7 @@ if (( ${#missing[@]} )); then
 fi
 install -d -m 0700 "$state_dir"
 module="$state_dir/ttfx-plymouth-$arch.so"
+continuity="$state_dir/omarchy-plymouth-continuity-$arch"
 
 if $build_mode; then
   build_inputs=(bin native default logo.txt)
@@ -118,11 +121,13 @@ if $build_mode; then
 
   if [[ -n $build_user_dir ]]; then
     runuser -u "$invoking_user" -- env HOME="$user_home" PATH="$user_path" "$build_user_dir/source/bin/omarchy-plymouth-ttfx-build" build \
-      --output "$build_user_dir/ttfx-plymouth-$arch.so"
+      --output "$build_user_dir/ttfx-plymouth-$arch.so" \
+      --continuity-output "$build_user_dir/omarchy-plymouth-continuity-$arch"
     install -o root -g root -m 0755 "$build_user_dir/ttfx-plymouth-$arch.so" "$module"
+    install -o root -g root -m 0755 "$build_user_dir/omarchy-plymouth-continuity-$arch" "$continuity"
     printf 'Build source retained at %s\n' "$build_user_dir"
   else
-    "$root/bin/omarchy-plymouth-ttfx-build" build --output "$module"
+    "$root/bin/omarchy-plymouth-ttfx-build" build --output "$module" --continuity-output "$continuity"
   fi
   module_origin="built on this machine"
 else
@@ -136,21 +141,28 @@ else
     echo 'Retry with --build to compile it here (curl ... | bash -s -- --build).' >&2
     exit 1
   fi
-  [[ -n ${prebuilt_sha256[$arch]:-} ]] || { echo "No prebuilt module for $arch; retry with --build." >&2; exit 1; }
-  download=$(mktemp "$state_dir/.ttfx-plymouth-$arch.XXXXXXXX")
-  if ! curl -fsSL "${prebuilt_base:-$prebuilt_release}/ttfx-plymouth-$arch.so" -o "$download"; then
-    rm -f -- "$download"
-    echo "Could not download the prebuilt module; retry later or with --build." >&2
-    exit 1
-  fi
-  if ! printf '%s  %s\n' "${prebuilt_sha256[$arch]}" "$download" | sha256sum -c --quiet -; then
-    rm -f -- "$download"
-    echo "The prebuilt module does not match its pinned sha256; nothing was installed." >&2
-    exit 1
-  fi
-  chown root:root "$download"
-  chmod 0755 "$download"
-  mv -fT -- "$download" "$module"
+  [[ -n ${prebuilt_sha256[$arch]:-} && -n ${prebuilt_sha256[continuity_$arch]:-} ]] ||
+    { echo "No prebuilt module for $arch; retry with --build." >&2; exit 1; }
+  # Downloads one pinned release asset; nothing is kept unless its sha256 matches.
+  fetch_prebuilt() {
+    local asset=$1 sha256=$2 destination=$3 download
+    download=$(mktemp "$state_dir/.$asset.XXXXXXXX")
+    if ! curl -fsSL "${prebuilt_base:-$prebuilt_release}/$asset" -o "$download"; then
+      rm -f -- "$download"
+      echo "Could not download the prebuilt $asset; retry later or with --build." >&2
+      exit 1
+    fi
+    if ! printf '%s  %s\n' "$sha256" "$download" | sha256sum -c --quiet -; then
+      rm -f -- "$download"
+      echo "The prebuilt $asset does not match its pinned sha256; nothing was installed." >&2
+      exit 1
+    fi
+    chown root:root "$download"
+    chmod 0755 "$download"
+    mv -fT -- "$download" "$destination"
+  }
+  fetch_prebuilt "ttfx-plymouth-$arch.so" "${prebuilt_sha256[$arch]}" "$module"
+  fetch_prebuilt "omarchy-plymouth-continuity-$arch" "${prebuilt_sha256[continuity_$arch]}" "$continuity"
   module_origin="prebuilt for Plymouth $prebuilt_abi"
 fi
 
@@ -212,7 +224,18 @@ install -d -m 0755 /etc/systemd/system/plymouth-quit.service.d
 install -m 0644 "$root/default/systemd/system/plymouth-quit.service.d/10-omarchy-retain-splash.conf" \
   /etc/systemd/system/plymouth-quit.service.d/10-omarchy-retain-splash.conf
 install -m 0644 "$root/default/systemd/system/omarchy-plymouth-reap.service" /etc/systemd/system/omarchy-plymouth-reap.service
-install -m 0644 "$root/default/systemd/system/omarchy-plymouth-reap.timer" /etc/systemd/system/omarchy-plymouth-reap.timer
+# Plymouth now only deactivates, and the reaper quits it once the compositor
+# has drawn: the timer that quit it after a fixed delay is gone.
+rm -f -- /etc/systemd/system/omarchy-plymouth-reap.timer
+# The desktop side of the handoff: the helpers, the continuity client with its
+# launcher, Hyprland's layer rules, and the frame adoption for uwsm.
+install -m 0755 "$root/bin/omarchy-plymouth-handoff" /usr/share/omarchy/bin/omarchy-plymouth-handoff
+install -m 0755 "$root/bin/omarchy-plymouth-reap" /usr/share/omarchy/bin/omarchy-plymouth-reap
+install -d -m 0755 /usr/share/omarchy/default/hypr "$continuity_dir" /usr/share/uwsm/env.d
+install -m 0644 "$root/default/hypr/plymouth-handoff.lua" /usr/share/omarchy/default/hypr/plymouth-handoff.lua
+install -m 0755 "$continuity" "$continuity_dir/omarchy-plymouth-continuity"
+install -m 0755 "$root/native/plymouth-ttfx-continuity/omarchy-plymouth-continuity-run" "$continuity_dir/omarchy-plymouth-continuity-run"
+install -m 0644 "$root/default/uwsm/env.d/20-omarchy-ttfx-adopt" /usr/share/uwsm/env.d/20-omarchy-ttfx-adopt
 # The 2026-09 drop-in's deactivate now runs inside 10-omarchy-retain-splash.conf.
 rm -f -- /etc/systemd/system/plymouth-quit.service.d/20-ttfx-deactivate.conf
 install -d -m 0755 "$boot_theme_share/grub.d"
@@ -256,6 +279,14 @@ if ! runuser -u "$invoking_user" -- python3 "$root/scripts/menu-extension.py" ad
   menu_status="not added to the menu (see the message above); the boot animation is installed"
 fi
 
+# Hyprland starts the continuity client from a block in the user's autostart,
+# edited as that user and only inside our markers, like the menu.
+handoff_status="desktop handoff added to Hyprland's autostart"
+if ! runuser -u "$invoking_user" -- python3 "$root/scripts/hypr-block.py" add \
+  "$hypr_autostart" "$root/default/hypr/ttfx-hypr-block.lua"; then
+  handoff_status="desktop handoff not added to Hyprland (see the message above); the boot animation is installed"
+fi
+
 # The bootloader theme shows the same mark in Limine or GRUB. Like the menu, a
 # theme that cannot be applied leaves the boot install in place.
 boot_theme_status="bootloader themed"
@@ -264,4 +295,4 @@ if ! "$boot_theme_apply"; then
 fi
 
 printf 'Pre-attempt backup retained at %s\n' "$transaction_dir"
-printf 'Installed TTFX Plymouth for %s (%s, 2x, effect=%s), %s, %s. Reboot to test it.\n' "$arch" "$module_origin" "$current" "$menu_status" "$boot_theme_status"
+printf 'Installed TTFX Plymouth for %s (%s, 2x, effect=%s), %s, %s, %s. Reboot to test it.\n' "$arch" "$module_origin" "$current" "$menu_status" "$handoff_status" "$boot_theme_status"

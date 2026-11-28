@@ -46,7 +46,7 @@ grep -q 'install -m 0644 "$root/default/mkinitcpio/zz-ttfx-kbd-order.conf" /etc/
   fail "install.sh does not install the drop-in"
 grep -q '/etc/systemd/system/plymouth-quit.service.d/20-ttfx-deactivate.conf \\$' "$root/scripts/common.sh" ||
   fail "the 2026-09 deactivate drop-in is no longer restored on uninstall"
-grep -q 'ExecStartPre=-/usr/bin/timeout -k 1s 3s /usr/bin/plymouth deactivate' \
+grep -q "^ExecStart=/usr/bin/sh -c '/usr/bin/timeout -k 1s 3s /usr/bin/plymouth deactivate ||" \
   "$root/default/systemd/system/plymouth-quit.service.d/10-omarchy-retain-splash.conf" ||
   fail "the quit drop-in no longer releases DRM master first"
 

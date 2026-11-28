@@ -33,4 +33,5 @@ printf 'manifest refuses release URLs outside GitHub: PASS\n'
 read_prebuilt_manifest "$root/prebuilt/manifest"
 [[ $prebuilt_abi == "$(sed -n 's/^readonly supported_abi=//p' "$root/bin/omarchy-plymouth-ttfx-build")" ]]
 [[ -n ${prebuilt_sha256[x86_64]:-} && -n ${prebuilt_sha256[aarch64]:-} ]]
-printf 'shipped manifest matches the build ABI and pins both architectures: PASS\n'
+[[ -n ${prebuilt_sha256[continuity_x86_64]:-} && -n ${prebuilt_sha256[continuity_aarch64]:-} ]]
+printf 'shipped manifest matches the build ABI and pins both architectures, module and client: PASS\n'

@@ -6,8 +6,10 @@ fail() { printf 'not ok - %s\n' "$1" >&2; exit 1; }
 pass() { printf 'ok - %s\n' "$1"; }
 
 for script in install.sh uninstall.sh scripts/common.sh scripts/install.sh scripts/uninstall.sh bin/omarchy-plymouth-*; do
-  bash -n "$root/$script"
+  # The reaper is Python; it is parsed below.
+  [[ $script == bin/omarchy-plymouth-reap ]] || bash -n "$root/$script"
 done
+python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$root/bin/omarchy-plymouth-reap"
 pass "shell scripts parse"
 
 grep -F 'sudo "$tmp/scripts/install.sh"' "$root/install.sh" >/dev/null || fail "oneliner does not enter the privileged installer"
@@ -37,6 +39,17 @@ done
 grep -F 'if ! "$boot_theme_apply"; then' "$root/scripts/install.sh" >/dev/null || fail "installer does not apply the boot theme non-fatally"
 grep -F '"$boot_theme_apply" --remove' "$root/scripts/uninstall.sh" >/dev/null || fail "uninstaller does not remove the boot theme"
 pass "bootloader theme is installed, applied non-fatally and removed"
+
+for file in /usr/share/omarchy/bin/omarchy-plymouth-handoff /usr/share/omarchy/bin/omarchy-plymouth-reap \
+  /usr/share/omarchy/default/hypr/plymouth-handoff.lua /usr/share/uwsm/env.d/20-omarchy-ttfx-adopt \
+  '"$continuity_dir/omarchy-plymouth-continuity"' '"$continuity_dir/omarchy-plymouth-continuity-run"'; do
+  grep -F "$file" "$root/scripts/common.sh" >/dev/null || fail "handoff file $file is not managed"
+done
+grep -F 'rm -f -- /etc/systemd/system/omarchy-plymouth-reap.timer' "$root/scripts/install.sh" >/dev/null ||
+  fail "installer leaves the fixed-delay reap timer behind"
+grep -F 'hypr-block.py" add' "$root/scripts/install.sh" >/dev/null || fail "installer does not add the Hyprland handoff block"
+grep -F 'hypr-block.py" remove' "$root/scripts/uninstall.sh" >/dev/null || fail "uninstaller does not remove the Hyprland handoff block"
+pass "the desktop handoff is installed, managed and removed"
 
 if grep -F 'add_option "Off"' "$root/bin/omarchy-plymouth-effect-switcher" >/dev/null; then
   fail "effect selector exposes Off"

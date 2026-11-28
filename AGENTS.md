@@ -15,10 +15,15 @@ LUKS unlock screen, installed on Omarchy 4.5 (x86_64 and aarch64) by a one-liner
   with its own older engine copy in `bridge/ttfx-src/`. The installer no longer
   builds or installs it: that plugin ships its own renderer.
 - `bin/` — runtime helpers installed under `/usr/share/omarchy/bin` (Omarchy Menu
-  invokes that copy directly).
+  invokes that copy directly), including the boot handoff's
+  `omarchy-plymouth-handoff` and `omarchy-plymouth-reap`.
+- `native/plymouth-ttfx-continuity/` — Wayland client that keeps the splash's
+  last frame on screen until the desktop is ready; installed with its launcher
+  under `/usr/lib/omarchy/plymouth/`.
 - `scripts/` — real installer/uninstaller used by the one-liner bootstrap;
   `common.sh` holds the managed-file list and hash-guarded restore,
-  `menu-extension.py` edits the user's menu extension inside its markers.
+  `menu-extension.py` edits the user's menu extension inside its markers, and
+  `hypr-block.py` the handoff block in `~/.config/hypr/autostart.lua`.
 - `default/` — pristine copies of system files the installer overrides.
 - `tests/` — rootless verification of the installer and Omarchy shell integration.
 - `patches/` — candidate patches for upstream review; never applied by the installer.
@@ -78,7 +83,11 @@ changes. The individual checks include:
   selections into Decrypt, and the effect switcher keeps a literal prompt
   because stock Omarchy has no translation key for it, and
   `bin/omarchy-plymouth-effect-list` falls back to `/usr/share/omarchy` when
-  `OMARCHY_PATH` is unset (the installer runs it outside a session).
+  `OMARCHY_PATH` is unset (the installer runs it outside a session). Also kept
+  here: `bin/omarchy-plymouth-set` and `bin/omarchy-plymouth-playback-set` stay
+  at the versions that run on Omarchy 4.5, and the handoff reaches Hyprland
+  through a block in the user's autostart and `default/uwsm/env.d/20-omarchy-ttfx-adopt`
+  instead of Omarchy's own `autostart.lua` and `10-omarchy`.
 - Never write into the user's home as root: menu edits run through `runuser`.
 - No credentials, build artifacts, or machine-specific lab files in commits.
 

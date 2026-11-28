@@ -1,11 +1,13 @@
 #!/bin/bash
-# Build the release modules for x86_64 and aarch64 inside rootless Arch
+# Build the release modules and desktop continuity clients for x86_64 and
+# aarch64 inside rootless Arch
 # containers (aarch64 runs under qemu-user binfmt), against the Plymouth ABI
 # the installer requires. Maintainer tool: the installer never runs it.
 #
 # Usage: scripts/build-prebuilt.sh [x86_64|aarch64 ...]
 # Output: ${TMPDIR:-/var/tmp}/omarchy-ttfx-prebuilt.XXXXXXXX/ with one module
-# per architecture, SHA256SUMS and build-info.txt. The directory is retained.
+# and one continuity client per architecture, SHA256SUMS and build-info.txt.
+# The directory is retained.
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -32,9 +34,10 @@ for arch in "$@"; do
       pacman-key --init >/dev/null 2>&1
       [[ $ARCH == x86_64 ]] && pacman-key --populate archlinux >/dev/null 2>&1
       [[ $ARCH == aarch64 ]] && pacman-key --populate archlinuxarm >/dev/null 2>&1
-      pacman -Syu --noconfirm --needed base-devel rust plymouth pkgconf python file binutils >/dev/null
+      pacman -Syu --noconfirm --needed base-devel rust plymouth pkgconf python file binutils wayland wayland-protocols >/dev/null
       mkdir /work && tar -xf /out/source.tar -C /work
-      /work/bin/omarchy-plymouth-ttfx-build build --output "/out/ttfx-plymouth-$ARCH.so"
+      /work/bin/omarchy-plymouth-ttfx-build build --output "/out/ttfx-plymouth-$ARCH.so" \
+        --continuity-output "/out/omarchy-plymouth-continuity-$ARCH"
       # Resolve every symbol against the distribution libply, as plymouthd does.
       python3 -I -c "
 import ctypes, os, sys
@@ -57,6 +60,6 @@ rm -f -- "$out/source.tar"
   cat "$out"/build-info-*.txt
 } >"$out/build-info.txt"
 rm -f -- "$out"/build-info-*.txt
-(cd "$out" && sha256sum ttfx-plymouth-*.so >SHA256SUMS)
+(cd "$out" && sha256sum ttfx-plymouth-*.so omarchy-plymouth-continuity-* >SHA256SUMS)
 cat "$out/build-info.txt" "$out/SHA256SUMS"
 printf 'Release modules in %s\n' "$out"
