@@ -77,17 +77,27 @@ node -e '
   if (Object.keys(obj).length !== 0) process.exit(1)
 ' "$menu"
 
-# 8. Bundled Omarchy 4.6 splash override files are present.
+# 8. Bundled Omarchy 4.6 splash override files and non-UKI color sync are present.
 for rel in \
   default/splash-ttfx/ui/Logo.qml \
   default/splash-ttfx/ui/AnimatedLogo.qml \
   default/splash-ttfx/ui/Splash.qml \
   default/splash-ttfx/shell/startup-cover.qml \
   default/splash-ttfx/initcpio/omarchy-splash \
+  default/splash-ttfx/hooks/omarchy-splash \
+  default/splash-ttfx/systemd/omarchy-ttfx-splash-colors-sync \
+  default/splash-ttfx/systemd/omarchy-ttfx-splash-colors.path \
+  default/splash-ttfx/systemd/omarchy-ttfx-splash-colors.service \
   native/ttfx-qml/CMakeLists.txt \
   native/ttfx-qml/ttfxlogo.h \
   native/ttfx-qml/ttfxlogo.cpp; do
   [[ -f $root/$rel ]] || { echo "Missing required splash-ttfx file: $rel" >&2; exit 1; }
 done
+bash -n "$root/default/splash-ttfx/initcpio/omarchy-splash"
+bash -n "$root/default/splash-ttfx/systemd/omarchy-ttfx-splash-colors-sync"
+sh -n "$root/default/splash-ttfx/hooks/omarchy-splash"
+grep -q '/usr/lib/omarchy-splash/colors' "$root/default/splash-ttfx/initcpio/omarchy-splash"
+grep -q '/usr/lib/omarchy-splash/colors' "$root/default/splash-ttfx/hooks/omarchy-splash"
+grep -q '/etc/omarchy/boot-splash-ttfx.conf' "$root/bin/omarchy-plymouth-effect-set"
 
 printf 'omarchy-splash QML test: PASS (%s)\n' "$workdir"

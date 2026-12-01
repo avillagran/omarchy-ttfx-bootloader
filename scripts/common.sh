@@ -41,6 +41,10 @@ splash_managed_files() {
     /usr/share/omarchy/default/splash/ui/Splash.qml \
     /usr/share/omarchy/shell/startup-cover.qml \
     /etc/initcpio/install/omarchy-splash \
+    /etc/initcpio/hooks/omarchy-splash \
+    /usr/local/lib/omarchy-ttfx-splash-colors-sync \
+    /etc/systemd/system/omarchy-ttfx-splash-colors.path \
+    /etc/systemd/system/omarchy-ttfx-splash-colors.service \
     "$splash_ttfx_conf" \
     /usr/share/omarchy/default/plymouth/ttfx-effects.txt
   local directory command
@@ -202,9 +206,11 @@ rollback_splash_install_transaction() {
     restore_file "$path" || failed=1
   done < <(splash_managed_files)
   rmdir --ignore-fail-on-non-empty "$qml_module_dir" "${qml_module_dir%/*}" 2>/dev/null || true
+  systemctl disable --now omarchy-ttfx-splash-colors.path 2>/dev/null || true
+  systemctl daemon-reload 2>/dev/null || true
   if $boot_changed; then
-    if [[ -x /usr/share/omarchy/bin/omarchy-update-boot-splash ]]; then
-      /usr/share/omarchy/bin/omarchy-update-boot-splash || failed=1
+    if command -v omarchy-update-boot-splash >/dev/null; then
+      omarchy-update-boot-splash || failed=1
     else
       rebuild_boot_images || failed=1
     fi

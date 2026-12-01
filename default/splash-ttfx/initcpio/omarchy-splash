@@ -92,6 +92,12 @@ build() {
     add_file /etc/omarchy/boot-splash-ttfx.conf /usr/lib/omarchy-splash/ttfx.conf 644
   fi
 
+  # Fallback theme colors for non-UKI boots (where systemd-stub does not inject
+  # /.extra/global_credentials/omarchy-splash.cred); UKI credentials always win.
+  if [[ -f /var/lib/omarchy/login/colors ]]; then
+    add_file /var/lib/omarchy/login/colors /usr/lib/omarchy-splash/colors 644
+  fi
+
   for script in answer plymouth power-button session stop ui-launch; do
     add_file "$source/$script" "/usr/lib/omarchy-splash/$script" 755
   done

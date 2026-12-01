@@ -1,0 +1,6 @@
+[Unit]
+Description=Sync Omarchy splash theme colors into non-UKI boot images
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/omarchy-ttfx-splash-colors-sync

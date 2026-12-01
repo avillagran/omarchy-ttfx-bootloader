@@ -1,0 +1,29 @@
+#!/bin/bash
+# Keeps omarchy-splash theme colors in sync on non-UKI boots (classic Limine /
+# GRUB on x86_64 or aarch64) whenever /var/lib/omarchy/login/colors changes.
+set -euo pipefail
+export PATH=/usr/share/omarchy/bin:/usr/local/bin:/usr/bin:/usr/sbin
+
+colors=/var/lib/omarchy/login/colors
+[[ -f $colors ]] || exit 0
+
+# Fast path: if Limine loads an extra credential cpio (non-UKI Apple Silicon or
+# custom Limine), rebuild that tiny cpio directly in milliseconds.
+if [[ -f /boot/limine.conf ]] && grep -q 'omarchy-splash-cred\.cpio' /boot/limine.conf; then
+  tmp=$(mktemp -d "${TMPDIR:-/var/tmp}/omarchy-splash-cred.XXXXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir -p "$tmp/.extra/global_credentials"
+  cp "$colors" "$tmp/.extra/global_credentials/omarchy-splash.cred"
+  (cd "$tmp" && printf '.\n.extra\n.extra/global_credentials\n.extra/global_credentials/omarchy-splash.cred\n' \
+    | cpio -o -H newc --quiet >"$tmp/cred.cpio")
+  mv -f "$tmp/cred.cpio" /boot/omarchy-splash-cred.cpio
+  exit 0
+fi
+
+# Otherwise (GRUB or non-UKI classic initramfs), rebuild the splash initramfs so
+# /usr/lib/omarchy-splash/colors inside the image matches the new theme.
+if command -v omarchy-update-boot-splash >/dev/null; then
+  omarchy-update-boot-splash
+else
+  mkinitcpio -P
+fi

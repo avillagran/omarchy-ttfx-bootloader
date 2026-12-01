@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch Omarchy splash theme colors for non-UKI boots
+
+[Path]
+PathChanged=/var/lib/omarchy/login/colors
+
+[Install]
+WantedBy=multi-user.target

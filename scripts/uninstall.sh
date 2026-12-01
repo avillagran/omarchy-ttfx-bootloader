@@ -24,6 +24,7 @@ install_mode=plymouth
 [[ -f $state_dir/install-mode ]] && install_mode=$(<"$state_dir/install-mode")
 
 if [[ $install_mode == omarchy-splash ]]; then
+  systemctl disable --now omarchy-ttfx-splash-colors.path 2>/dev/null || true
   left=()
   while IFS= read -r path; do
     if still_ours "$path"; then
@@ -33,8 +34,9 @@ if [[ $install_mode == omarchy-splash ]]; then
     fi
   done < <(splash_managed_files)
   rmdir --ignore-fail-on-non-empty "$qml_module_dir" "${qml_module_dir%/*}" 2>/dev/null || true
-  if [[ -x /usr/share/omarchy/bin/omarchy-update-boot-splash ]]; then
-    /usr/share/omarchy/bin/omarchy-update-boot-splash
+  systemctl daemon-reload 2>/dev/null || true
+  if command -v omarchy-update-boot-splash >/dev/null; then
+    omarchy-update-boot-splash
   else
     rebuild_boot_images
   fi

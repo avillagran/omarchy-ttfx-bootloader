@@ -33,11 +33,15 @@ valid_uint64() {
 
 # Omarchy 4.6 omarchy-splash mode: read/write /etc/omarchy/boot-splash-ttfx.conf
 # (effect= and seed= lines read by AnimatedLogo.qml) and rebuild boot images.
+# Check world-readable paths first so non-root menu callers work even though
+# /var/lib/omarchy-ttfx-bootloader is mode 0700.
 use_splash_conf=false
 if [[ -z ${OMARCHY_PLYMOUTH_THEME_FILE:-} ]]; then
   if [[ -n ${OMARCHY_SPLASH_TTFX_CONF:-} ]]; then
     use_splash_conf=true
-  elif [[ -f /var/lib/omarchy-ttfx-bootloader/install-mode ]] &&
+  elif [[ -f /etc/omarchy/boot-splash-ttfx.conf && -f /usr/lib/qt6/qml/Omarchy/Ttfx/libttfxqml.so ]]; then
+    use_splash_conf=true
+  elif [[ -r /var/lib/omarchy-ttfx-bootloader/install-mode ]] &&
        [[ $(</var/lib/omarchy-ttfx-bootloader/install-mode) == "omarchy-splash" ]]; then
     use_splash_conf=true
   fi
@@ -110,10 +114,11 @@ if $use_splash_conf; then
   chmod 0644 "$tmp_conf"
   mv -fT -- "$tmp_conf" "$splash_conf"
   if [[ -z ${OMARCHY_SPLASH_SKIP_REBUILD:-} ]]; then
-    if [[ -x /usr/share/omarchy/bin/omarchy-update-boot-splash ]]; then
-      /usr/share/omarchy/bin/omarchy-update-boot-splash
-    elif [[ -x /usr/bin/omarchy-boot-rebuild ]]; then
-      /usr/bin/omarchy-boot-rebuild
+    export PATH=/usr/share/omarchy/bin:/usr/local/bin:/usr/bin:/usr/sbin
+    if command -v omarchy-update-boot-splash >/dev/null; then
+      omarchy-update-boot-splash
+    elif command -v omarchy-boot-rebuild >/dev/null; then
+      omarchy-boot-rebuild
     else
       /usr/bin/mkinitcpio -P
     fi

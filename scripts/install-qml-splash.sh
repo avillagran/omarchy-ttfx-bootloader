@@ -94,6 +94,11 @@ built_qmldir="$build_dir/build/qml/Omarchy/Ttfx/qmldir"
   echo "Omarchy.Ttfx build did not produce libttfxqml.so and qmldir." >&2
   exit 1
 }
+if ldd "$built_so" 2>&1 | grep -q 'not found'; then
+  echo "Built libttfxqml.so has unresolved shared library dependencies:" >&2
+  ldd "$built_so" >&2
+  exit 1
+fi
 
 install -d -m 0700 "$state_dir"
 begin_splash_install_transaction
@@ -122,7 +127,29 @@ install -m 0644 "$root/default/splash-ttfx/ui/AnimatedLogo.qml" /usr/share/omarc
 install -m 0644 "$root/default/splash-ttfx/ui/Splash.qml" /usr/share/omarchy/default/splash/ui/Splash.qml
 install -m 0644 "$root/default/splash-ttfx/shell/startup-cover.qml" /usr/share/omarchy/shell/startup-cover.qml
 install -m 0644 "$root/default/splash-ttfx/initcpio/omarchy-splash" /etc/initcpio/install/omarchy-splash
+install -m 0644 "$root/default/splash-ttfx/hooks/omarchy-splash" /etc/initcpio/hooks/omarchy-splash
 install -m 0644 "$root/default/plymouth/ttfx-effects.txt" /usr/share/omarchy/default/plymouth/ttfx-effects.txt
+
+# On non-UKI boots (classic Limine / GRUB on x86_64 or aarch64), systemd-stub
+# does not inject /boot/loader/credentials/omarchy-splash.cred live, so watch
+# /var/lib/omarchy/login/colors to keep boot splash colors synced on theme changes.
+has_uki=false
+if compgen -G '/boot/EFI/Linux/*.efi' >/dev/null || compgen -G '/efi/EFI/Linux/*.efi' >/dev/null; then
+  has_uki=true
+fi
+if ! $has_uki; then
+  install -d -m 0755 /usr/local/lib /etc/systemd/system
+  install -o root -g root -m 0755 "$root/default/splash-ttfx/systemd/omarchy-ttfx-splash-colors-sync" \
+    /usr/local/lib/omarchy-ttfx-splash-colors-sync
+  install -o root -g root -m 0644 "$root/default/splash-ttfx/systemd/omarchy-ttfx-splash-colors.path" \
+    /etc/systemd/system/omarchy-ttfx-splash-colors.path
+  install -o root -g root -m 0644 "$root/default/splash-ttfx/systemd/omarchy-ttfx-splash-colors.service" \
+    /etc/systemd/system/omarchy-ttfx-splash-colors.service
+  systemctl daemon-reload
+  systemctl enable --now omarchy-ttfx-splash-colors.path
+else
+  systemctl disable --now omarchy-ttfx-splash-colors.path 2>/dev/null || true
+fi
 
 # Preserve an existing effect selection across reinstalls; default to Decrypt.
 if [[ ! -f $splash_ttfx_conf ]]; then
@@ -140,19 +167,23 @@ done
 printf 'omarchy-splash\n' >"$state_dir/install-mode"
 
 boot_changed=true
-if [[ -x /usr/share/omarchy/bin/omarchy-update-boot-splash ]]; then
-  /usr/share/omarchy/bin/omarchy-update-boot-splash
+if command -v omarchy-update-boot-splash >/dev/null; then
+  omarchy-update-boot-splash
 else
   rebuild_boot_images
 fi
 
-current=$(PATH=/usr/share/omarchy/bin:/usr/local/bin:/usr/bin omarchy-plymouth-effect-set current)
+current=$(runuser -u "$invoking_user" -- env PATH=/usr/share/omarchy/bin:/usr/local/bin:/usr/bin omarchy-plymouth-effect-set current)
 [[ -n $current && $current != off ]] || { echo "Installed effect getter resolved unexpectedly: $current" >&2; exit 1; }
 
 record_splash_installed_hashes
 : >"$state_dir/.installed"
 committed=true
 trap - ERR HUP INT TERM EXIT
+
+# Remove any leftover Plymouth continuity handoff block from an Omarchy 4.5 upgrade.
+runuser -u "$invoking_user" -- python3 "$root/scripts/hypr-block.py" remove \
+  "$user_home/.config/hypr/autostart.lua" 2>/dev/null || true
 
 menu_status="added to Menu > Appearance > Bootloader"
 if ! runuser -u "$invoking_user" -- python3 "$root/scripts/menu-extension.py" add \
