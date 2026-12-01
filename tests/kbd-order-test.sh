@@ -1,7 +1,8 @@
 #!/bin/bash
 # The keyboard-order drop-in must place the keyboard hook immediately before
 # plymouth, dedupe an existing keyboard entry, stay idempotent when sourced
-# twice, and still append keyboard when no plymouth hook exists.
+# twice, add plymouth after udev on a legacy line without it (Omarchy 4.6 on
+# older Apple Silicon installs), and never add it next to omarchy-splash.
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -34,11 +35,30 @@ source "$conf"
 [[ $(hooks_string) == "base udev keyboard plymouth encrypt filesystems" ]] ||
   fail "pre-existing keyboard entry is not deduped: $(hooks_string)"
 
-HOOKS=(base udev encrypt filesystems)
+# Omarchy 4.6 on a legacy Apple Silicon install: the platform's line, no plymouth.
+HOOKS=(base asahi udev autodetect microcode modconf kms keyboard keymap consolefont block encrypt filesystems fsck)
 # shellcheck disable=SC1090
 source "$conf"
-[[ $(hooks_string) == "base udev encrypt filesystems keyboard" ]] ||
-  fail "missing plymouth must still append keyboard: $(hooks_string)"
+[[ $(hooks_string) == "base asahi udev keyboard plymouth autodetect microcode modconf kms keymap consolefont block encrypt filesystems fsck" ]] ||
+  fail "a legacy line without plymouth does not get keyboard plymouth after udev: $(hooks_string)"
+# shellcheck disable=SC1090
+source "$conf"
+[[ $(hooks_string) == "base asahi udev keyboard plymouth autodetect microcode modconf kms keymap consolefont block encrypt filesystems fsck" ]] ||
+  fail "adding plymouth is not idempotent: $(hooks_string)"
+
+# Omarchy 4.6's busybox line draws with omarchy-splash: no plymouth is added.
+HOOKS=(base udev omarchy-splash keyboard autodetect block encrypt filesystems fsck)
+# shellcheck disable=SC1090
+source "$conf"
+[[ $(hooks_string) == "base udev omarchy-splash autodetect block encrypt filesystems fsck keyboard" ]] ||
+  fail "an omarchy-splash line must not get plymouth: $(hooks_string)"
+
+# Without udev there is nowhere to start Plymouth from: only append keyboard.
+HOOKS=(base encrypt filesystems)
+# shellcheck disable=SC1090
+source "$conf"
+[[ $(hooks_string) == "base encrypt filesystems keyboard" ]] ||
+  fail "missing udev must still append keyboard: $(hooks_string)"
 
 grep -q '/etc/mkinitcpio.conf.d/zz-ttfx-kbd-order.conf \\$' "$root/scripts/common.sh" ||
   fail "the drop-in is not a managed file"
