@@ -2452,21 +2452,6 @@ static void restart_after_outro(ply_boot_splash_plugin_t *plugin)
   plugin->drawn_valid = false;
 }
 
-static bool prepare_shutdown_reverse(ply_boot_splash_plugin_t *plugin)
-{
-  uint8_t completed = 0U;
-
-  if (plugin == NULL || plugin->engine == NULL || !plugin->outro_recording)
-    return false;
-  for (unsigned int step = 0U; step < 4800U && !completed; step++) {
-    if (ttfx_engine_draw_logo(plugin->engine, TTFX_LOGO_MODE_ONE_TIME,
-                              &completed, NULL) != TTFX_STATUS_OK) {
-      return false;
-    }
-  }
-  return update_snapshot(plugin);
-}
-
 static bool show_splash_screen(ply_boot_splash_plugin_t *plugin,
                                ply_event_loop_t *loop,
                                ply_buffer_t *boot_buffer,
@@ -2479,8 +2464,8 @@ static bool show_splash_screen(ply_boot_splash_plugin_t *plugin,
   if (plugin->visible)
     return plugin->loop == loop;
   plugin->boot_progress_allowed = mode == PLY_BOOT_SPLASH_MODE_BOOT_UP;
-  /* Boot hands over to a desktop; shutdown and reboot dissolve the settled
-   * wordmark in reverse into the theme background before poweroff. */
+  /* Boot hands over to a desktop; shutdown and reboot show TTFX while services
+   * stop and dissolve in reverse at become_idle right before poweroff. */
   plugin->outro_mode_allowed = mode == PLY_BOOT_SPLASH_MODE_BOOT_UP || is_shutdown_or_reboot;
   if (plugin->state.rendering_failed)
     return false;
@@ -2496,14 +2481,6 @@ static bool show_splash_screen(ply_boot_splash_plugin_t *plugin,
   plugin->visible = true;
   ply_event_loop_watch_for_exit(loop, detach_from_event_loop, plugin);
   ttfx_loop_watch_attached(&plugin->loop_state);
-  if (is_shutdown_or_reboot && prepare_shutdown_reverse(plugin)) {
-    uint32_t max_calls = plugin->outro_ms > 0U
-        ? (uint32_t)((plugin->outro_ms * ENGINE_FPS) / 1000U)
-        : 168U;
-    if (max_calls < 2U)
-      max_calls = 2U;
-    (void)start_outro(plugin, max_calls);
-  }
   maybe_enter_firmware_hold(plugin);
   for (view_t *view = plugin->views; view != NULL; view = view->next)
     apply_current_prompt(view);

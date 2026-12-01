@@ -3438,6 +3438,7 @@ static void test_outro_engine_failure_ends_on_plain_background_at_once(void)
 static void test_outro_only_for_the_boot_splash_and_never_after_a_firmware_hold(void)
 {
   ply_event_loop_t loop = {0};
+  ply_trigger_t trigger = {0};
   ply_pixel_display_t display = {.width = 1280U, .height = 720U};
 
   reset_counters();
@@ -3445,7 +3446,9 @@ static void test_outro_only_for_the_boot_splash_and_never_after_a_firmware_hold(
   ply_boot_splash_plugin_t *plugin = create_plugin(NULL);
   add_pixel_display(plugin, &display);
   assert(show_splash_screen(plugin, &loop, NULL, PLY_BOOT_SPLASH_MODE_SHUTDOWN));
-  assert(history_enables == 1U && plugin->outro_recording && plugin->outro_active && reverse_begins == 1U);
+  assert(history_enables == 1U && plugin->outro_recording && !plugin->outro_active);
+  become_idle(plugin, &trigger);
+  assert(reverse_begins == 1U && plugin->outro_active);
   destroy_plugin(plugin);
 
   ply_key_file_t config = hold_config("true");
