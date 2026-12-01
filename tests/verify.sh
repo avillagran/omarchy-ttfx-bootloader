@@ -10,6 +10,7 @@ done
 pkg-config --exists ply-splash-core ply-splash-graphics
 printf 'Verification host: %s (%s)\n' "$(hostname)" "$(uname -m)"
 for test in installer-static install-transaction-test prebuilt-manifest-test kbd-order-test menu-extension-test hypr-block-test \
+  splash-qml-test \
   shell.d/plymouth-effect-switcher-test shell.d/plymouth-native-install-test \
   shell.d/plymouth-native-package-test; do
   bash "tests/$test.sh"
@@ -25,6 +26,10 @@ done
 )
 bash native/plymouth-ttfx-plugin/tests/run.sh
 bash native/plymouth-ttfx-continuity/tests/run.sh
+if command -v cmake >/dev/null && pkg-config --exists Qt6Quick; then
+  TTFX_QML_BUILD=$(mktemp -d "$TMPDIR/omarchy-ttfx-qml-build.XXXXXXXX") \
+    bash native/ttfx-qml/tests/run.sh
+fi
 artifacts=$(mktemp -d "$TMPDIR/ttfx-verified-module.XXXXXXXX")
 bash bin/omarchy-plymouth-ttfx-build build --output "$artifacts/ttfx-plymouth.so" \
   --continuity-output "$artifacts/omarchy-plymouth-continuity"

@@ -102,12 +102,35 @@ int32_t ttfx_engine_create_with_background(const char *effect, uint64_t seed,
                                            uint32_t background_rgb,
                                            TtfxEngine **out_engine);
 
+/* Like ttfx_engine_create_with_background, with the theme's 0xRRGGBB accent
+ * shading the final wordmark's five horizontal bands (and decrypt's
+ * ciphertext) to match the active splash theme. */
+int32_t ttfx_engine_create_with_theme(const char *effect, uint64_t seed,
+                                      const uint8_t *input, size_t input_len,
+                                      uint32_t width, uint32_t height, uint32_t fps,
+                                      uint32_t background_rgb,
+                                      uint32_t accent_rgb,
+                                      TtfxEngine **out_engine);
+
 /* The legacy out_looped name reports completion: 1 retains the terminal frame.
  * Further steps return 1 unchanged until ttfx_engine_reset is called. */
 int32_t ttfx_engine_step(TtfxEngine *engine, uint8_t *out_looped);
 
 /* Reconstruct the original effect and expose its deterministic first frame. */
 int32_t ttfx_engine_reset(TtfxEngine *engine);
+
+/* Jump directly to the settled final wordmark frame (matching the terminal
+ * frame of a one-time playback) without stepping the effect simulation. */
+int32_t ttfx_engine_settle(TtfxEngine *engine);
+
+/* Advance to the terminal frame while recording history keyframes (up to
+ * max_steps; falls back to ttfx_engine_settle beyond that) so a subsequent
+ * ttfx_engine_begin_reverse can play the effect backwards from the settled
+ * wordmark. */
+int32_t ttfx_engine_settle_with_history(TtfxEngine *engine,
+                                        uint32_t max_frames,
+                                        size_t max_bytes,
+                                        uint32_t max_steps);
 
 /*
  * Starts (max_frames 2..TTFX_MAX_HISTORY_FRAMES) or stops (max_frames 0)

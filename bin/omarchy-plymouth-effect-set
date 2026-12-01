@@ -21,6 +21,107 @@ elif (( $# == 1 )); then
 else
   usage
 fi
+
+valid_uint64() {
+  local value=$1
+  [[ $value =~ ^(0|[1-9][0-9]{0,19})$ ]] || return 1
+  if (( ${#value} < 20 )); then
+    return 0
+  fi
+  [[ $value < "18446744073709551615" || $value == "18446744073709551615" ]]
+}
+
+# Omarchy 4.6 omarchy-splash mode: read/write /etc/omarchy/boot-splash-ttfx.conf
+# (effect= and seed= lines read by AnimatedLogo.qml) and rebuild boot images.
+use_splash_conf=false
+if [[ -z ${OMARCHY_PLYMOUTH_THEME_FILE:-} ]]; then
+  if [[ -n ${OMARCHY_SPLASH_TTFX_CONF:-} ]]; then
+    use_splash_conf=true
+  elif [[ -f /var/lib/omarchy-ttfx-bootloader/install-mode ]] &&
+       [[ $(</var/lib/omarchy-ttfx-bootloader/install-mode) == "omarchy-splash" ]]; then
+    use_splash_conf=true
+  fi
+fi
+
+if $use_splash_conf; then
+  splash_conf=${OMARCHY_SPLASH_TTFX_CONF:-/etc/omarchy/boot-splash-ttfx.conf}
+  read_splash_kv() {
+    local key=$1
+    [[ -f $splash_conf ]] || return 0
+    awk -F= -v k="$key" '$1 == k { val = substr($0, index($0, "=") + 1) } END { print val }' "$splash_conf"
+  }
+  current_mode=$(read_splash_kv mode)
+  current_effect=$(read_splash_kv effect)
+  current_seed=$(read_splash_kv seed)
+  [[ $current_mode == "fixed" || $current_mode == "random" ]] || current_mode=fixed
+  [[ $current_effect =~ ^[a-z][a-z0-9-]{0,63}$ && $current_effect != "off" ]] || current_effect=decrypt
+  valid_uint64 "$current_seed" || current_seed=22321466108495961
+
+  if $playback_request; then
+    if [[ $selection == "current" ]]; then
+      printf 'input-only\n'
+      exit 0
+    fi
+    echo "Playback mode selection applies to Plymouth only; omarchy-splash settles on submit." >&2
+    exit 1
+  fi
+
+  case "$selection" in
+    current)
+      [[ $current_mode == "random" ]] && printf 'random\n' || printf '%s\n' "$current_effect"
+      exit 0
+      ;;
+    resolved)
+      printf 'mode=%s\neffect=%s\nseed=%s\n' "$current_mode" "$current_effect" "$current_seed"
+      exit 0
+      ;;
+    off)
+      echo "Off is not offered for TTFX; uninstall to restore the static logo." >&2
+      exit 1
+      ;;
+  esac
+
+  mapfile -t available_effects < <(omarchy-plymouth-effect-list)
+  (( ${#available_effects[@]} > 0 )) || { echo "No TTFX effects are available." >&2; exit 1; }
+  if [[ $selection == "random" ]]; then
+    new_mode=random
+    new_effect=${available_effects[$((RANDOM % ${#available_effects[@]}))]}
+    new_seed=$(od -An -N8 -tu8 /dev/urandom | tr -d '[:space:]')
+  else
+    found=false
+    for candidate in "${available_effects[@]}"; do
+      if [[ $candidate == "$selection" ]]; then
+        found=true
+        break
+      fi
+    done
+    $found || { echo "Unknown TTFX effect: $selection" >&2; exit 1; }
+    new_mode=fixed
+    new_effect=$selection
+    new_seed=22321466108495961
+  fi
+
+  if (( EUID != 0 )) && [[ -z ${OMARCHY_SPLASH_TTFX_CONF:-} ]]; then
+    exec sudo "$0" "$selection"
+  fi
+  install -d -m 0755 "${splash_conf%/*}"
+  tmp_conf=$(mktemp "${splash_conf%/*}/.${splash_conf##*/}.XXXXXXXX")
+  printf 'mode=%s\neffect=%s\nseed=%s\n' "$new_mode" "$new_effect" "$new_seed" >"$tmp_conf"
+  chmod 0644 "$tmp_conf"
+  mv -fT -- "$tmp_conf" "$splash_conf"
+  if [[ -z ${OMARCHY_SPLASH_SKIP_REBUILD:-} ]]; then
+    if [[ -x /usr/share/omarchy/bin/omarchy-update-boot-splash ]]; then
+      /usr/share/omarchy/bin/omarchy-update-boot-splash
+    elif [[ -x /usr/bin/omarchy-boot-rebuild ]]; then
+      /usr/bin/omarchy-boot-rebuild
+    else
+      /usr/bin/mkinitcpio -P
+    fi
+  fi
+  printf 'Set omarchy-splash TTFX effect to %s (%s).\n' "$new_effect" "$new_mode"
+  exit 0
+fi
+
 theme_file=${OMARCHY_PLYMOUTH_THEME_FILE:-/usr/share/plymouth/themes/omarchy/omarchy.plymouth}
 
 read_state_value() {
@@ -31,15 +132,6 @@ read_state_value() {
     in_section && $1 == wanted { value=substr($0, index($0, "=") + 1) }
     END { if (value != "") print value }
   ' "$theme_file"
-}
-
-valid_uint64() {
-  local value=$1
-  [[ $value =~ ^(0|[1-9][0-9]{0,19})$ ]] || return 1
-  if (( ${#value} < 20 )); then
-    return 0
-  fi
-  [[ $value < "18446744073709551615" || $value == "18446744073709551615" ]]
 }
 
 read_current_state() {

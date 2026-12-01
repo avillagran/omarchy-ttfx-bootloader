@@ -12,6 +12,9 @@ boot_theme_apply=$boot_theme_share/omarchy-boot-theme-apply
 # The desktop side of the boot handoff: the continuity client and its
 # launcher, where omarchy-plymouth-handoff looks for them.
 continuity_dir=/usr/lib/omarchy/plymouth
+# The Qt Quick module for Omarchy 4.6's omarchy-splash initramfs splash.
+qml_module_dir=/usr/lib/qt6/qml/Omarchy/Ttfx
+splash_ttfx_conf=/etc/omarchy/boot-splash-ttfx.conf
 transaction_dir=
 transaction_ready=false
 runtime_commands=(
@@ -21,7 +24,32 @@ runtime_commands=(
   omarchy-plymouth-playback-set
   omarchy-plymouth-set
 )
+splash_runtime_commands=(
+  omarchy-plymouth-effect-list
+  omarchy-plymouth-effect-set
+  omarchy-plymouth-effect-switcher
+)
 runtime_dirs=(/usr/share/omarchy/bin /usr/local/bin /usr/bin)
+
+# Every system path written when installing onto Omarchy 4.6's omarchy-splash.
+splash_managed_files() {
+  printf '%s\n' \
+    "$qml_module_dir/libttfxqml.so" \
+    "$qml_module_dir/qmldir" \
+    /usr/share/omarchy/default/splash/ui/Logo.qml \
+    /usr/share/omarchy/default/splash/ui/AnimatedLogo.qml \
+    /usr/share/omarchy/default/splash/ui/Splash.qml \
+    /usr/share/omarchy/shell/startup-cover.qml \
+    /etc/initcpio/install/omarchy-splash \
+    "$splash_ttfx_conf" \
+    /usr/share/omarchy/default/plymouth/ttfx-effects.txt
+  local directory command
+  for directory in "${runtime_dirs[@]}"; do
+    for command in "${splash_runtime_commands[@]}"; do
+      printf '%s/%s\n' "$directory" "$command"
+    done
+  done
+}
 
 # Every system path the installer writes. Paths an earlier installer wrote and
 # this one removes stay listed, so their original state is restored too.
@@ -142,6 +170,47 @@ record_installed_hashes() {
     fi
   done < <(managed_files) >"$installed_hashes.new"
   mv -f -- "$installed_hashes.new" "$installed_hashes"
+}
+
+record_splash_installed_hashes() {
+  local path
+  while IFS= read -r path; do
+    if [[ -f $path && ! -L $path ]]; then
+      sha256sum -- "$path"
+    fi
+  done < <(splash_managed_files) >"$installed_hashes.new"
+  mv -f -- "$installed_hashes.new" "$installed_hashes"
+}
+
+begin_splash_install_transaction() {
+  transaction_ready=false
+  transaction_dir=$(mktemp -d "${TMPDIR:-/var/tmp}/omarchy-ttfx-transaction.XXXXXXXX") || return 1
+  chmod 0700 "$transaction_dir" || return 1
+  local state_dir=$transaction_dir/files path
+  install -d -m 0700 "$state_dir" || return 1
+  while IFS= read -r path; do
+    backup_file "$path" || return 1
+  done < <(splash_managed_files)
+  transaction_ready=true
+}
+
+rollback_splash_install_transaction() {
+  $transaction_ready || return 0
+  [[ -n $transaction_dir && -d $transaction_dir/files ]] || return 1
+  local state_dir=$transaction_dir/files path failed=0
+  while IFS= read -r path; do
+    restore_file "$path" || failed=1
+  done < <(splash_managed_files)
+  rmdir --ignore-fail-on-non-empty "$qml_module_dir" "${qml_module_dir%/*}" 2>/dev/null || true
+  if $boot_changed; then
+    if [[ -x /usr/share/omarchy/bin/omarchy-update-boot-splash ]]; then
+      /usr/share/omarchy/bin/omarchy-update-boot-splash || failed=1
+    else
+      rebuild_boot_images || failed=1
+    fi
+  fi
+  printf 'Pre-attempt backup retained at %s\n' "$transaction_dir" >&2
+  return "$failed"
 }
 
 # Omarchy 4.6 rebuilds for Limine and systemd-boot through omarchy-boot-rebuild;

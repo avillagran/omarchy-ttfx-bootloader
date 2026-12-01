@@ -1,9 +1,28 @@
 # Omarchy TTFX Bootloader
 
-Native TTFX animation for Omarchy's Plymouth boot and LUKS unlock screen, for Omarchy 4.5 and 4.6 on x86_64 and aarch64, handed to the desktop without a blank frame.
+Native TTFX animation for Omarchy's boot and LUKS unlock screen, for Omarchy 4.6 (`omarchy-splash` via `Omarchy.Ttfx`) and Omarchy 4.5 / Apple Silicon (Plymouth) on x86_64 and aarch64, handed to the desktop without a blank frame.
 
-The boot integration targets Omarchy quattro (base `6194f4606`) with the
-TTFX 0.5.1 engine.
+The boot integration pairs Omarchy quattro with the vendored TTFX 0.5.1 engine, matching each Omarchy theme's background and five-band accent wordmark across dark and light themes.
+
+### Omarchy 4.6 (`omarchy-splash`): themed boot to desktop
+
+Each preview shows the themed `decrypt` unlock animation, a wrong-password red glitch + shake, the password unlock, and the transparent reverse outro dissolving directly into the desktop intro across four Omarchy themes (dark and light):
+
+| Matte Black ([1080p video](https://github.com/avillagran/omarchy-ttfx-bootloader/releases/download/plymouth-ttfx-26.134.222-r3/omarchy-ttfx-splash-matte-black.mp4)) | Catppuccin ([1080p video](https://github.com/avillagran/omarchy-ttfx-bootloader/releases/download/plymouth-ttfx-26.134.222-r3/omarchy-ttfx-splash-catppuccin.mp4)) |
+|---|---|
+| ![Matte Black theme with TTFX decrypt unlock and desktop handoff](docs/screenshots/splash-matte-black.gif) | ![Catppuccin theme with TTFX decrypt unlock and desktop handoff](docs/screenshots/splash-catppuccin.gif) |
+| **Ethereal** ([1080p video](https://github.com/avillagran/omarchy-ttfx-bootloader/releases/download/plymouth-ttfx-26.134.222-r3/omarchy-ttfx-splash-ethereal.mp4)) | **Rosé Pine** ([1080p video](https://github.com/avillagran/omarchy-ttfx-bootloader/releases/download/plymouth-ttfx-26.134.222-r3/omarchy-ttfx-splash-rose-pine.mp4)) |
+| ![Ethereal theme with TTFX decrypt unlock and desktop handoff](docs/screenshots/splash-ethereal.gif) | ![Rosé Pine light theme with TTFX decrypt unlock and desktop handoff](docs/screenshots/splash-rose-pine.gif) |
+
+#### Theme screenshots
+
+| Matte Black | Catppuccin |
+|---|---|
+| ![Matte Black LUKS unlock screen with orange five-band TTFX wordmark](docs/screenshots/splash-matte-black.png) | ![Catppuccin LUKS unlock screen with blue five-band TTFX wordmark](docs/screenshots/splash-catppuccin.png) |
+| **Ethereal** | **Rosé Pine** |
+| ![Ethereal LUKS unlock screen with violet five-band TTFX wordmark](docs/screenshots/splash-ethereal.png) | ![Rosé Pine light LUKS unlock screen with teal five-band TTFX wordmark](docs/screenshots/splash-rose-pine.png) |
+
+### Omarchy 4.5 / Plymouth preview
 
 ![Boot preview: Limine, the TTFX Decrypt unlock screen, a wrong password, the unlock and the reverse outro](docs/screenshots/boot.gif)
 
@@ -51,13 +70,10 @@ By default the installer uses a prebuilt module, so the machine needs no compile
 curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-ttfx-bootloader/main/install.sh | bash -s -- --build
 ```
 
-The installer downloads a pinned source archive and checks its sha256. It then:
+The installer downloads a pinned source archive and checks its sha256, then detects whether the host uses Omarchy 4.6's `omarchy-splash` or Plymouth:
 
-- installs the few Arch packages it needs: `plymouth`, `pkgconf`, `python`, `file` and `binutils`. `--build` also needs `base-devel`, `wayland` and `wayland-protocols`, and Rust if neither root nor you have a working toolchain (`~/.cargo/bin`);
-- by default, downloads the prebuilt module and continuity client for the machine's architecture from the GitHub release named in `prebuilt/manifest`, and checks it against the sha256 pinned there. `--build` compiles it instead from vendored TTFX 0.5.1;
-- activates the `omarchy` theme;
-- rebuilds the UKI or initramfs and checks that the new image carries the module.
-- themes the bootloader (Limine or GRUB) with the same Omarchy mark Plymouth shows, so the picture stays put from the bootloader to the unlock screen.
+- **On Omarchy 4.6 (`omarchy-splash`):** installs `qt6-declarative`, `cmake`, `base-devel`, `python` (and Rust if not present), builds the `Omarchy.Ttfx` Qt Quick module (`/usr/lib/qt6/qml/Omarchy/Ttfx`) from vendored TTFX 0.5.1, installs the themed QML splash & startup cover files and initcpio hook, writes `/etc/omarchy/boot-splash-ttfx.conf` (defaulting to `decrypt`), rebuilds the boot splash image, and adds `Menu → Appearance → Bootloader → Effect`.
+- **On Omarchy 4.5 / Apple Silicon (Plymouth):** installs `plymouth`, `pkgconf`, `python`, `file` and `binutils` (`--build` also needs `base-devel`, `wayland`, `wayland-protocols` and Rust), downloads the pinned prebuilt module and continuity client (or compiles them with `--build`), activates the `omarchy` theme, rebuilds the UKI/initramfs and verifies the image, and themes Limine or GRUB with the matching Omarchy mark.
 
 When the splash ends, the logo animation plays backwards until only the background is left. On Apple Silicon a static mark covers the seconds before the native display driver takes over, placed where m1n1 draws its logo.
 

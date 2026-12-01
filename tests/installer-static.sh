@@ -5,7 +5,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 fail() { printf 'not ok - %s\n' "$1" >&2; exit 1; }
 pass() { printf 'ok - %s\n' "$1"; }
 
-for script in install.sh uninstall.sh scripts/common.sh scripts/install.sh scripts/uninstall.sh bin/omarchy-plymouth-*; do
+for script in install.sh uninstall.sh scripts/common.sh scripts/install.sh scripts/install-qml-splash.sh scripts/uninstall.sh bin/omarchy-plymouth-*; do
   # The reaper is Python; it is parsed below.
   [[ $script == bin/omarchy-plymouth-reap ]] || bash -n "$root/$script"
 done
@@ -68,9 +68,11 @@ grep -Fx 'Effect=decrypt' "$root/default/plymouth/omarchy.plymouth" >/dev/null |
 pass "selector omits Off and defaults to Decrypt"
 
 # The omarchy-splash check runs before anything changes: on a fake root whose
-# HOOKS name omarchy-splash it must refuse, and with plymouth it must pass.
+# HOOKS name omarchy-splash it routes to install-qml-splash.sh, and with
+# plymouth it continues through the Plymouth installer.
 hooks_check=$(sed -n '/^initramfs_hooks=/,/^fi$/p' "$root/scripts/install.sh")
 [[ -n $hooks_check ]] || fail "installer does not check for omarchy-splash"
+grep -F 'install-qml-splash.sh' <<<"$hooks_check" >/dev/null || fail "omarchy-splash does not route to install-qml-splash.sh"
 grep -n 'omarchy-splash' "$root/scripts/install.sh" | head -1 | cut -d: -f1 | {
   read -r check_line
   first_change=$(grep -n '^restore_initial_state()' "$root/scripts/install.sh" | cut -d: -f1)
@@ -81,13 +83,14 @@ for hooks in "base udev omarchy-splash keyboard" "base udev plymouth keyboard"; 
   printf 'HOOKS=(%s)\n' "$hooks" >"$hooks_fixture/mkinitcpio.conf"
   check=${hooks_check//\/etc\/mkinitcpio.conf.d/$hooks_fixture/none.d}
   check=${check//\/etc\/mkinitcpio.conf/$hooks_fixture/mkinitcpio.conf}
-  if bash -c "$check" 2>/dev/null; then status=0; else status=1; fi
+  check=${check//exec bash \"\$root\/scripts\/install-qml-splash.sh\"/exit 42}
+  if bash -c "$check" 2>/dev/null; then status=0; else status=$?; fi
   case $hooks in
-    *omarchy-splash*) (( status == 1 )) || fail "installs although omarchy-splash replaces Plymouth" ;;
-    *) (( status == 0 )) || fail "refuses although Plymouth is in HOOKS" ;;
+    *omarchy-splash*) (( status == 42 )) || fail "did not route omarchy-splash hooks to install-qml-splash.sh (got $status)" ;;
+    *) (( status == 0 )) || fail "refused although Plymouth is in HOOKS (got $status)" ;;
   esac
 done
-pass "refuses before any change where omarchy-splash replaces Plymouth"
+pass "routes omarchy-splash to Omarchy.Ttfx and keeps Plymouth where plymouth is in HOOKS"
 
 for directory in /usr/share/omarchy/bin /usr/local/bin /usr/bin; do
   grep -F "$directory" "$root/scripts/install.sh" >/dev/null || fail "installer misses runtime command path $directory"

@@ -20,6 +20,35 @@ invoking_user=$(<"$state_dir/invoking-user")
 user_home=$(<"$state_dir/user-home")
 menu_extension="$user_home/.config/omarchy/extensions/omarchy-menu.jsonc"
 hypr_autostart="$user_home/.config/hypr/autostart.lua"
+install_mode=plymouth
+[[ -f $state_dir/install-mode ]] && install_mode=$(<"$state_dir/install-mode")
+
+if [[ $install_mode == omarchy-splash ]]; then
+  left=()
+  while IFS= read -r path; do
+    if still_ours "$path"; then
+      restore_file "$path"
+    elif recorded_hash "$path" >/dev/null && [[ -e $path ]]; then
+      left+=("$path")
+    fi
+  done < <(splash_managed_files)
+  rmdir --ignore-fail-on-non-empty "$qml_module_dir" "${qml_module_dir%/*}" 2>/dev/null || true
+  if [[ -x /usr/share/omarchy/bin/omarchy-update-boot-splash ]]; then
+    /usr/share/omarchy/bin/omarchy-update-boot-splash
+  else
+    rebuild_boot_images
+  fi
+  if [[ -n $invoking_user && -d $user_home ]]; then
+    runuser -u "$invoking_user" -- python3 "$root/scripts/menu-extension.py" remove "$menu_extension" ||
+      echo "The Bootloader entries stay in $menu_extension; remove them by hand." >&2
+  fi
+  rm -rf -- "$state_dir"
+  for path in "${left[@]}"; do
+    printf 'Left as it is (changed since the install): %s\n' "$path"
+  done
+  echo "Uninstalled Omarchy.Ttfx for omarchy-splash. Reboot to test the restored boot splash."
+  exit 0
+fi
 
 # Give back only what is still exactly as the install left it. A file changed
 # since, for example by an omarchy-settings update, already is someone

@@ -1,0 +1,2 @@
+  "appearance.bootloader": {"icon":"󰑣","label":"Bootloader"},
+  "appearance.bootloader.effect": {"icon":"󰑣","label":"Effect","action":"effect=$(omarchy-plymouth-effect-switcher); [[ -z $effect || \"$effect\" == \"$(omarchy-plymouth-effect-set current)\" ]] || omarchy-launch-floating-terminal-with-presentation \"omarchy-plymouth-effect-set $(printf %q \"$effect\")\""},

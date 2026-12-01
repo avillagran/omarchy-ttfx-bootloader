@@ -40,19 +40,17 @@ case "$arch" in
 esac
 
 command -v pacman >/dev/null || { echo "This installer supports Arch-based Omarchy systems only." >&2; exit 1; }
-[[ -d /usr/share/omarchy/default/plymouth && -f /usr/share/plymouth/themes/omarchy/omarchy.plymouth ]] ||
-  { echo "Omarchy's Plymouth theme is not installed." >&2; exit 1; }
 # Omarchy 4.6 draws the boot splash on a busybox initramfs with its own
-# omarchy-splash hook in place of Plymouth's, so Plymouth never runs at boot
-# there and the module would have nothing to draw in. Apple Silicon keeps
-# Plymouth (its systemd initramfs, or a legacy line it leaves as it is).
+# omarchy-splash hook in place of Plymouth's. Route those hosts to the
+# Omarchy.Ttfx QML module installer instead of Plymouth.
 initramfs_hooks=$(bash -c 'source /etc/mkinitcpio.conf
 for conf in /etc/mkinitcpio.conf.d/*.conf; do [[ -r $conf ]] && source "$conf"; done
 printf "%s\n" "${HOOKS[*]}"' 2>/dev/null) || initramfs_hooks=
 if [[ " $initramfs_hooks " == *" omarchy-splash "* && " $initramfs_hooks " != *" plymouth "* ]]; then
-  echo "This Omarchy draws the boot splash with omarchy-splash instead of Plymouth, so TTFX Plymouth has nothing to run in. Nothing was changed." >&2
-  exit 1
+  exec bash "$root/scripts/install-qml-splash.sh"
 fi
+[[ -d /usr/share/omarchy/default/plymouth && -f /usr/share/plymouth/themes/omarchy/omarchy.plymouth ]] ||
+  { echo "Omarchy's Plymouth theme is not installed." >&2; exit 1; }
 invoking_user=${SUDO_USER:-}
 [[ -n $invoking_user && $invoking_user != root ]] || { echo "Run with: curl ... | bash (it enters sudo itself)" >&2; exit 1; }
 user_home=$(getent passwd "$invoking_user" | cut -d: -f6)
