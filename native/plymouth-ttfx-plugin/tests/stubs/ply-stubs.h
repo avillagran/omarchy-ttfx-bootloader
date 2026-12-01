@@ -19,7 +19,8 @@ typedef struct {
 void ply_trigger_pull(ply_trigger_t *, void *);
 typedef int ply_boot_splash_mode_t;
 enum { PLY_BOOT_SPLASH_MODE_BOOT_UP = 0,
-       PLY_BOOT_SPLASH_MODE_SHUTDOWN = 1 };
+       PLY_BOOT_SPLASH_MODE_SHUTDOWN = 1,
+       PLY_BOOT_SPLASH_MODE_REBOOT = 2 };
 typedef struct _ply_boot_splash_plugin ply_boot_splash_plugin_t;
 
 typedef struct {
