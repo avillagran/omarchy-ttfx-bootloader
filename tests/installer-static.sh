@@ -49,6 +49,15 @@ grep -F 'rm -f -- /etc/systemd/system/omarchy-plymouth-reap.timer' "$root/script
   fail "installer leaves the fixed-delay reap timer behind"
 grep -F 'hypr-block.py" add' "$root/scripts/install.sh" >/dev/null || fail "installer does not add the Hyprland handoff block"
 grep -F 'hypr-block.py" remove' "$root/scripts/uninstall.sh" >/dev/null || fail "uninstaller does not remove the Hyprland handoff block"
+wait_dropin=/etc/systemd/system/plymouth-quit-wait.service.d/10-omarchy-ttfx-deactivated.conf
+wait_source="$root/default/systemd/system/plymouth-quit-wait.service.d/10-omarchy-ttfx-deactivated.conf"
+grep -F "$wait_dropin" "$root/scripts/common.sh" >/dev/null || fail "the quit-wait drop-in is not managed"
+grep -F "$wait_dropin" "$root/scripts/install.sh" >/dev/null || fail "the quit-wait drop-in is not installed"
+grep -Fx 'After=plymouth-quit.service' "$wait_source" >/dev/null &&
+  grep -Fx 'ExecStart=' "$wait_source" >/dev/null &&
+  [[ $(grep -c '^ExecStart=.' "$wait_source") == 1 ]] &&
+  grep -Fx 'ExecStart=/usr/bin/true' "$wait_source" >/dev/null ||
+  fail "greetd, ordered after plymouth-quit-wait, still waits for the reaper to quit Plymouth"
 pass "the desktop handoff is installed, managed and removed"
 
 if grep -F 'add_option "Off"' "$root/bin/omarchy-plymouth-effect-switcher" >/dev/null; then
@@ -57,6 +66,28 @@ fi
 grep -F '[[ $current == off ]] && current=decrypt' "$root/bin/omarchy-plymouth-effect-switcher" >/dev/null || fail "legacy Off does not migrate visually to Decrypt"
 grep -Fx 'Effect=decrypt' "$root/default/plymouth/omarchy.plymouth" >/dev/null || fail "descriptor default is not Decrypt"
 pass "selector omits Off and defaults to Decrypt"
+
+# The omarchy-splash check runs before anything changes: on a fake root whose
+# HOOKS name omarchy-splash it must refuse, and with plymouth it must pass.
+hooks_check=$(sed -n '/^initramfs_hooks=/,/^fi$/p' "$root/scripts/install.sh")
+[[ -n $hooks_check ]] || fail "installer does not check for omarchy-splash"
+grep -n 'omarchy-splash' "$root/scripts/install.sh" | head -1 | cut -d: -f1 | {
+  read -r check_line
+  first_change=$(grep -n '^restore_initial_state()' "$root/scripts/install.sh" | cut -d: -f1)
+  (( check_line < first_change )) || fail "the omarchy-splash check runs after the installer starts changing things"
+}
+hooks_fixture=$(mktemp -d "${TMPDIR:-/var/tmp}/ttfx-hooks.XXXXXXXX")
+for hooks in "base udev omarchy-splash keyboard" "base udev plymouth keyboard"; do
+  printf 'HOOKS=(%s)\n' "$hooks" >"$hooks_fixture/mkinitcpio.conf"
+  check=${hooks_check//\/etc\/mkinitcpio.conf.d/$hooks_fixture/none.d}
+  check=${check//\/etc\/mkinitcpio.conf/$hooks_fixture/mkinitcpio.conf}
+  if bash -c "$check" 2>/dev/null; then status=0; else status=1; fi
+  case $hooks in
+    *omarchy-splash*) (( status == 1 )) || fail "installs although omarchy-splash replaces Plymouth" ;;
+    *) (( status == 0 )) || fail "refuses although Plymouth is in HOOKS" ;;
+  esac
+done
+pass "refuses before any change where omarchy-splash replaces Plymouth"
 
 for directory in /usr/share/omarchy/bin /usr/local/bin /usr/bin; do
   grep -F "$directory" "$root/scripts/install.sh" >/dev/null || fail "installer misses runtime command path $directory"

@@ -40,6 +40,7 @@ managed_files() {
     /etc/mkinitcpio.conf.d/zz-ttfx-kbd-order.conf \
     /etc/systemd/system/plymouth-quit.service.d/10-omarchy-retain-splash.conf \
     /etc/systemd/system/plymouth-quit.service.d/20-ttfx-deactivate.conf \
+    /etc/systemd/system/plymouth-quit-wait.service.d/10-omarchy-ttfx-deactivated.conf \
     /etc/systemd/system/omarchy-plymouth-reap.service \
     /etc/systemd/system/omarchy-plymouth-reap.timer \
     /usr/share/omarchy/bin/omarchy-plymouth-handoff \
