@@ -2452,6 +2452,23 @@ static void restart_after_outro(ply_boot_splash_plugin_t *plugin)
   plugin->drawn_valid = false;
 }
 
+static void prepare_shutdown_settled(ply_boot_splash_plugin_t *plugin)
+{
+  uint8_t completed = 0U;
+
+  if (plugin == NULL || plugin->engine == NULL)
+    return;
+  for (unsigned int step = 0U; step < 4800U && !completed; step++) {
+    if (ttfx_engine_draw_logo(plugin->engine, TTFX_LOGO_MODE_ONE_TIME,
+                              &completed, NULL) != TTFX_STATUS_OK) {
+      return;
+    }
+  }
+  plugin->state.playback_mode = TTFX_PLAYBACK_SUBMIT_TO_FINISH;
+  ttfx_state_engine_completed(&plugin->state);
+  (void)update_snapshot(plugin);
+}
+
 static bool show_splash_screen(ply_boot_splash_plugin_t *plugin,
                                ply_event_loop_t *loop,
                                ply_buffer_t *boot_buffer,
@@ -2464,8 +2481,9 @@ static bool show_splash_screen(ply_boot_splash_plugin_t *plugin,
   if (plugin->visible)
     return plugin->loop == loop;
   plugin->boot_progress_allowed = mode == PLY_BOOT_SPLASH_MODE_BOOT_UP;
-  /* Boot hands over to a desktop; shutdown and reboot show TTFX while services
-   * stop and dissolve in reverse at become_idle right before poweroff. */
+  /* Boot hands over to a desktop; shutdown and reboot hold the settled
+   * wordmark seamlessly from ShutdownCover and dissolve in reverse at
+   * become_idle right before poweroff. */
   plugin->outro_mode_allowed = mode == PLY_BOOT_SPLASH_MODE_BOOT_UP || is_shutdown_or_reboot;
   if (plugin->state.rendering_failed)
     return false;
@@ -2477,6 +2495,8 @@ static bool show_splash_screen(ply_boot_splash_plugin_t *plugin,
     return false;
   if (plugin->state.animation_enabled && !plugin->static_degraded && !initialize_engine(plugin))
     plugin->static_degraded = true;
+  if (is_shutdown_or_reboot && plugin->engine != NULL)
+    prepare_shutdown_settled(plugin);
   plugin->loop = loop;
   plugin->visible = true;
   ply_event_loop_watch_for_exit(loop, detach_from_event_loop, plugin);
