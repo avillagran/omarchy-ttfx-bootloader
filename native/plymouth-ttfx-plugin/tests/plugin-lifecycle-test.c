@@ -646,6 +646,18 @@ void ply_label_draw_area(ply_label_t *label, ply_pixel_buffer_t *buffer, int x, 
     message_label_draws++;
 }
 
+int32_t ttfx_engine_create_with_theme(const char *effect, uint64_t seed,
+                                      const uint8_t *input, size_t input_len,
+                                      uint32_t width, uint32_t height, uint32_t fps,
+                                      uint32_t background_rgb,
+                                      uint32_t accent_rgb,
+                                      TtfxEngine **out_engine)
+{
+  (void)accent_rgb;
+  return ttfx_engine_create_with_background(effect, seed, input, input_len, width, height, fps,
+                                            background_rgb, out_engine);
+}
+
 int32_t ttfx_engine_create_with_background(const char *effect, uint64_t seed,
                                            const uint8_t *input, size_t input_len,
                                            uint32_t width, uint32_t height, uint32_t fps,

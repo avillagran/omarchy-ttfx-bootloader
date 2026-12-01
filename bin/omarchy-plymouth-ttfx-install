@@ -356,10 +356,14 @@ merge_valid_descriptor_state() {
     -e "s/^PlaybackMode=.*/PlaybackMode=$playback/" \
     "$destination"
 
-  for key in BackgroundColor TextColor MessageColor; do
+  for key in BackgroundColor TextColor MessageColor AccentColor; do
     value=$(descriptor_value "$source" "$key")
     [[ $value =~ ^[0-9A-Fa-f]{6}$ ]] || continue
-    sed -i "s/^${key}=.*/${key}=$value/" "$destination"
+    if grep -Eq "^${key}=" "$destination"; then
+      sed -i "s/^${key}=.*/${key}=$value/" "$destination"
+    else
+      sed -i "/^MessageColor=/a ${key}=$value" "$destination"
+    fi
   done
 }
 

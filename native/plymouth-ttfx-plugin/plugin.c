@@ -150,6 +150,8 @@ struct _ply_boot_splash_plugin {
   uint32_t background_color;
   uint32_t text_color;
   uint32_t message_color;
+  uint32_t accent_color;
+  bool has_accent_color;
   bool visible;
   bool idle;
   int handoff_directory;
@@ -387,11 +389,18 @@ static bool initialize_engine(ply_boot_splash_plugin_t *plugin)
     return true;
   if (!plugin->state.animation_enabled)
     return false;
-  if (ttfx_engine_create_with_background(plugin->effect, plugin->seed,
-                                         ttfx_embedded_logo, ttfx_embedded_logo_len,
-                                         ENGINE_WIDTH, ENGINE_HEIGHT, ENGINE_FPS,
-                                         plugin->background_color,
-                                         &plugin->engine) != TTFX_STATUS_OK ||
+  int32_t create_status = plugin->has_accent_color
+      ? ttfx_engine_create_with_theme(plugin->effect, plugin->seed,
+                                      ttfx_embedded_logo, ttfx_embedded_logo_len,
+                                      ENGINE_WIDTH, ENGINE_HEIGHT, ENGINE_FPS,
+                                      plugin->background_color, plugin->accent_color,
+                                      &plugin->engine)
+      : ttfx_engine_create_with_background(plugin->effect, plugin->seed,
+                                           ttfx_embedded_logo, ttfx_embedded_logo_len,
+                                           ENGINE_WIDTH, ENGINE_HEIGHT, ENGINE_FPS,
+                                           plugin->background_color,
+                                           &plugin->engine);
+  if (create_status != TTFX_STATUS_OK ||
       plugin->engine == NULL || !update_snapshot(plugin)) {
     free_engine(plugin);
     ttfx_state_disable_animation(&plugin->state);
@@ -1838,6 +1847,46 @@ static bool parse_color(const char *value, uint32_t *color)
   return true;
 }
 
+static void load_splash_colors_file(ply_boot_splash_plugin_t *plugin, const char *path)
+{
+  FILE *file;
+  char line[128];
+
+  if (plugin == NULL || path == NULL)
+    return;
+  file = fopen(path, "r");
+  if (file == NULL)
+    return;
+  while (fgets(line, sizeof(line), file) != NULL) {
+    char *eq = strchr(line, '=');
+    char *val;
+    size_t len;
+    uint32_t parsed = 0U;
+    if (eq == NULL)
+      continue;
+    *eq = '\0';
+    val = eq + 1;
+    while (*val == '#' || *val == ' ' || *val == '\t')
+      val++;
+    len = strlen(val);
+    while (len > 0U && (val[len - 1U] == '\n' || val[len - 1U] == '\r' ||
+                        val[len - 1U] == ' ' || val[len - 1U] == '\t')) {
+      val[--len] = '\0';
+    }
+    if (!parse_color(val, &parsed))
+      continue;
+    if (strcmp(line, "background") == 0) {
+      plugin->background_color = parsed;
+    } else if (strcmp(line, "foreground") == 0) {
+      plugin->text_color = parsed;
+    } else if (strcmp(line, "accent") == 0) {
+      plugin->accent_color = parsed;
+      plugin->has_accent_color = true;
+    }
+  }
+  fclose(file);
+}
+
 static char *copy_string(const char *value)
 {
   size_t length = strlen(value) + 1U;
@@ -1858,6 +1907,7 @@ static ply_boot_splash_plugin_t *create_plugin(ply_key_file_t *key_file)
   char *configured_background = NULL;
   char *configured_text = NULL;
   char *configured_message = NULL;
+  char *configured_accent = NULL;
   char *configured_playback = NULL;
   char *configured_hold = NULL;
   char *configured_outro = NULL;
@@ -1882,6 +1932,7 @@ static ply_boot_splash_plugin_t *create_plugin(ply_key_file_t *key_file)
     configured_background = ply_key_file_get_value(key_file, "ttfx", "BackgroundColor");
     configured_text = ply_key_file_get_value(key_file, "ttfx", "TextColor");
     configured_message = ply_key_file_get_value(key_file, "ttfx", "MessageColor");
+    configured_accent = ply_key_file_get_value(key_file, "ttfx", "AccentColor");
     configured_playback = ply_key_file_get_value(key_file, "ttfx", "PlaybackMode");
     configured_hold = ply_key_file_get_value(key_file, "ttfx", "FirmwareHold");
     configured_outro = ply_key_file_get_value(key_file, "ttfx", "Outro");
@@ -1911,8 +1962,15 @@ static ply_boot_splash_plugin_t *create_plugin(ply_key_file_t *key_file)
       (void)parse_color(configured_text, &plugin->text_color);
     if (configured_message != NULL)
       (void)parse_color(configured_message, &plugin->message_color);
+    if (configured_accent != NULL && parse_color(configured_accent, &plugin->accent_color))
+      plugin->has_accent_color = true;
     if (!native_config_valid)
       animation_enabled = false;
+  }
+  if (!plugin->has_accent_color) {
+    load_splash_colors_file(plugin, "/var/lib/omarchy/login/colors");
+    if (!plugin->has_accent_color)
+      load_splash_colors_file(plugin, "/usr/lib/omarchy-splash/colors");
   }
   free(configured_mode);
   free(configured_enabled);
@@ -1921,6 +1979,7 @@ static ply_boot_splash_plugin_t *create_plugin(ply_key_file_t *key_file)
   free(configured_background);
   free(configured_text);
   free(configured_message);
+  free(configured_accent);
   plugin->firmware_hold_enabled =
       ttfx_firmware_hold_resolve(ttfx_firmware_hold_mode_parse(configured_hold),
                                  TTFX_DEVICETREE_CHOSEN_PATH);
