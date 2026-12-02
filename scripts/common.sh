@@ -2,6 +2,7 @@
 
 state_dir=/var/lib/omarchy-ttfx-bootloader
 helper=/usr/local/lib/omarchy-plymouth-ttfx-install
+pacman_hook_helper=/usr/local/lib/omarchy-plymouth-ttfx-pacman-hook
 installed_hashes=$state_dir/installed.sha256
 recovery_theme_dir=/usr/share/plymouth/themes/omarchy-static
 # The bootloader theme (Limine or GRUB): renderer and apply script. What the
@@ -86,6 +87,10 @@ managed_files() {
     "$boot_theme_share/logo-finals.txt" \
     "$boot_theme_share/grub.d/09_omarchy-boot-theme" \
     "$boot_theme_share/grub.d/10_omarchy-boot-theme-end" \
+    /etc/pacman.d/hooks/15-omarchy-plymouth-ttfx-save.hook \
+    /etc/pacman.d/hooks/85-omarchy-plymouth-ttfx-reapply.hook \
+    /etc/pacman.d/hooks/92-omarchy-plymouth-ttfx-verify.hook \
+    "$pacman_hook_helper" \
     "$helper"
   local directory command
   for directory in "${runtime_dirs[@]}"; do

@@ -5,7 +5,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 fail() { printf 'not ok - %s\n' "$1" >&2; exit 1; }
 pass() { printf 'ok - %s\n' "$1"; }
 
-for script in install.sh uninstall.sh scripts/common.sh scripts/install.sh scripts/install-qml-splash.sh scripts/uninstall.sh bin/omarchy-plymouth-*; do
+for script in install.sh uninstall.sh scripts/common.sh scripts/install.sh scripts/install-qml-splash.sh scripts/pacman-hook.sh scripts/uninstall.sh bin/omarchy-plymouth-*; do
   # The reaper is Python; it is parsed below.
   [[ $script == bin/omarchy-plymouth-reap ]] || bash -n "$root/$script"
 done
@@ -176,3 +176,14 @@ python3 "$build_copy/native/plymouth-ttfx-plugin/generate-embedded-logo.py" --ch
 grep -F 'trap on_failure ERR HUP INT TERM EXIT' "$root/scripts/install.sh" >/dev/null ||
   fail "explicit exits after boot changes skip rollback"
 pass "user build copy is complete and every exit before commit rolls back"
+
+for hook_file in \
+  /etc/pacman.d/hooks/15-omarchy-plymouth-ttfx-save.hook \
+  /etc/pacman.d/hooks/85-omarchy-plymouth-ttfx-reapply.hook \
+  /etc/pacman.d/hooks/92-omarchy-plymouth-ttfx-verify.hook \
+  /usr/local/lib/omarchy-plymouth-ttfx-pacman-hook; do
+  grep -Fx "$hook_file" <<<"$managed" >/dev/null || fail "managed files miss $hook_file"
+done
+grep -F 'pacman-hook.sh' "$root/scripts/install.sh" >/dev/null || fail "installer does not install pacman hook helper"
+grep -F '/etc/pacman.d/hooks' "$root/scripts/uninstall.sh" >/dev/null || fail "uninstaller does not clean /etc/pacman.d/hooks"
+pass "pacman upgrade hooks are installed, managed, and removed on uninstall"

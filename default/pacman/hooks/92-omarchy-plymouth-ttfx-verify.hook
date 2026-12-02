@@ -1,0 +1,14 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy
+Target = omarchy-dev
+Target = omarchy-settings
+Target = omarchy-settings-dev
+Target = plymouth
+
+[Action]
+Description = Verifying Omarchy TTFX Plymouth module in boot images...
+When = PostTransaction
+Exec = /usr/local/lib/omarchy-plymouth-ttfx-pacman-hook verify

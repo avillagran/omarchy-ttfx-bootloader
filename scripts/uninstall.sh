@@ -89,6 +89,7 @@ if [[ $(plymouth-set-default-theme) != "$previous_theme" ]]; then
   plymouth-set-default-theme "$previous_theme"
 fi
 rmdir --ignore-fail-on-non-empty /etc/systemd/system/plymouth-quit.service.d /etc/systemd/system/plymouth-quit-wait.service.d 2>/dev/null || true
+rmdir --ignore-fail-on-non-empty /etc/pacman.d/hooks 2>/dev/null || true
 rmdir --ignore-fail-on-non-empty "$continuity_dir" 2>/dev/null || true
 rmdir --ignore-fail-on-non-empty "$boot_theme_share/grub.d" "$boot_theme_share" 2>/dev/null || true
 systemctl daemon-reload

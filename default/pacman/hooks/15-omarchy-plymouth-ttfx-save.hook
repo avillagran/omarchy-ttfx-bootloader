@@ -1,0 +1,14 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy
+Target = omarchy-dev
+Target = omarchy-settings
+Target = omarchy-settings-dev
+Target = plymouth
+
+[Action]
+Description = Saving Omarchy TTFX Plymouth selection before package update...
+When = PreTransaction
+Exec = /usr/local/lib/omarchy-plymouth-ttfx-pacman-hook save

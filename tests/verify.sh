@@ -10,7 +10,7 @@ done
 pkg-config --exists ply-splash-core ply-splash-graphics
 printf 'Verification host: %s (%s)\n' "$(hostname)" "$(uname -m)"
 for test in installer-static install-transaction-test prebuilt-manifest-test kbd-order-test menu-extension-test hypr-block-test \
-  splash-qml-test \
+  pacman-hook-test splash-qml-test \
   shell.d/plymouth-effect-switcher-test shell.d/plymouth-native-install-test \
   shell.d/plymouth-native-package-test; do
   bash "tests/$test.sh"

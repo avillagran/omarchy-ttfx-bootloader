@@ -1,0 +1,14 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy
+Target = omarchy-dev
+Target = omarchy-settings
+Target = omarchy-settings-dev
+Target = plymouth
+
+[Action]
+Description = Restoring Omarchy TTFX Plymouth theme after package update...
+When = PostTransaction
+Exec = /usr/local/lib/omarchy-plymouth-ttfx-pacman-hook reapply

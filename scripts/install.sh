@@ -188,6 +188,7 @@ if [[ ! -f $state_dir/.installed ]]; then
 fi
 [[ -f $state_dir/invoking-user ]] || printf '%s\n' "$invoking_user" >"$state_dir/invoking-user"
 [[ -f $state_dir/user-home ]] || printf '%s\n' "$user_home" >"$state_dir/user-home"
+printf 'plymouth\n' >"$state_dir/install-mode"
 
 # Keep the original of each path across reinstalls, unless something other
 # than this installer replaced it since, such as an omarchy-settings update:
@@ -256,6 +257,23 @@ install -m 0755 "$root/boot-theme/omarchy-boot-theme-apply" "$boot_theme_apply"
 install -m 0644 "$root/boot-theme/logo-finals.txt" "$boot_theme_share/logo-finals.txt"
 install -m 0755 "$root/boot-theme/grub.d/09_omarchy-boot-theme" "$boot_theme_share/grub.d/09_omarchy-boot-theme"
 install -m 0755 "$root/boot-theme/grub.d/10_omarchy-boot-theme-end" "$boot_theme_share/grub.d/10_omarchy-boot-theme-end"
+# Pacman hooks preserve TTFX across omarchy / omarchy-settings / plymouth
+# updates and fall back safely to stock Plymouth on ABI mismatch.
+install -d -m 0755 /etc/pacman.d/hooks
+install -m 0755 "$root/scripts/pacman-hook.sh" "$pacman_hook_helper"
+install -m 0644 "$root/default/pacman/hooks/15-omarchy-plymouth-ttfx-save.hook" \
+  /etc/pacman.d/hooks/15-omarchy-plymouth-ttfx-save.hook
+install -m 0644 "$root/default/pacman/hooks/85-omarchy-plymouth-ttfx-reapply.hook" \
+  /etc/pacman.d/hooks/85-omarchy-plymouth-ttfx-reapply.hook
+install -m 0644 "$root/default/pacman/hooks/92-omarchy-plymouth-ttfx-verify.hook" \
+  /etc/pacman.d/hooks/92-omarchy-plymouth-ttfx-verify.hook
+# Clean up any stale QML-splash color watcher left by an earlier omarchy-splash test.
+systemctl disable --now omarchy-ttfx-splash-colors.path omarchy-ttfx-splash-colors.service 2>/dev/null || true
+rm -f -- /etc/systemd/system/omarchy-ttfx-splash-colors.path \
+  /etc/systemd/system/omarchy-ttfx-splash-colors.service \
+  /usr/local/lib/omarchy-ttfx-splash-colors-sync \
+  /usr/local/lib/omarchy-ttfx/omarchy-ttfx-splash-colors-sync
+rmdir --ignore-fail-on-non-empty /usr/local/lib/omarchy-ttfx 2>/dev/null || true
 systemctl daemon-reload
 boot_changed=true
 "$helper" --module "$module"
@@ -265,6 +283,28 @@ for directory in "${runtime_dirs[@]}"; do
   for command in "${runtime_commands[@]}"; do
     install -m 0755 "$root/bin/$command" "$directory/$command"
   done
+done
+
+# Cache package-overwritable files inside state_dir so the pacman hook can
+# restore them after an omarchy or omarchy-settings update without the archive.
+rm -rf -- "$state_dir/assets"
+cache_hook_asset() {
+  local mode=$1 src=$2 target=$3
+  install -d -m 0755 "$state_dir/assets${target%/*}"
+  install -m "$mode" "$src" "$state_dir/assets$target"
+}
+cache_hook_asset 0644 "$root/default/plymouth/omarchy.plymouth" /usr/share/omarchy/default/plymouth/omarchy.plymouth
+cache_hook_asset 0644 "$root/default/plymouth/omarchy.script" /usr/share/omarchy/default/plymouth/omarchy.script
+cache_hook_asset 0644 "$root/default/plymouth/omarchy.script" /usr/share/plymouth/themes/omarchy/omarchy.script
+cache_hook_asset 0644 "$root/default/plymouth/ttfx-effects.txt" /usr/share/omarchy/default/plymouth/ttfx-effects.txt
+cache_hook_asset 0644 "$root/default/plymouth/ttfx-effects.txt" /usr/share/plymouth/themes/omarchy/ttfx-effects.txt
+cache_hook_asset 0644 "$root/default/plymouth/boot-mark.png" /usr/share/omarchy/default/plymouth/boot-mark.png
+cache_hook_asset 0644 "$root/default/plymouth/boot-mark.png" /usr/share/plymouth/themes/omarchy/boot-mark.png
+cache_hook_asset 0755 "$root/bin/omarchy-plymouth-handoff" /usr/share/omarchy/bin/omarchy-plymouth-handoff
+cache_hook_asset 0755 "$root/bin/omarchy-plymouth-reap" /usr/share/omarchy/bin/omarchy-plymouth-reap
+cache_hook_asset 0644 "$root/default/hypr/plymouth-handoff.lua" /usr/share/omarchy/default/hypr/plymouth-handoff.lua
+for command in "${runtime_commands[@]}"; do
+  cache_hook_asset 0755 "$root/bin/$command" "/usr/share/omarchy/bin/$command"
 done
 
 current=$(PATH=/usr/share/omarchy/bin:/usr/local/bin:/usr/bin omarchy-plymouth-effect-set current)
