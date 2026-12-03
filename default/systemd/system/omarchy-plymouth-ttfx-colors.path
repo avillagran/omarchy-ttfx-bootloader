@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch Omarchy theme colors for TTFX Plymouth early boot
+
+[Path]
+PathChanged=/var/lib/omarchy/login/colors
+Unit=omarchy-plymouth-ttfx-colors.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Rebuild boot images with updated Omarchy theme colors for TTFX Plymouth
+ConditionPathExists=/var/lib/omarchy-ttfx-bootloader/.installed
+ConditionPathExists=/var/lib/omarchy/login/colors
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/local/lib/omarchy-plymouth-ttfx-colors-sync

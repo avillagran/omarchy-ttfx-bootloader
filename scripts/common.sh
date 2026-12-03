@@ -3,6 +3,7 @@
 state_dir=/var/lib/omarchy-ttfx-bootloader
 helper=/usr/local/lib/omarchy-plymouth-ttfx-install
 pacman_hook_helper=/usr/local/lib/omarchy-plymouth-ttfx-pacman-hook
+colors_sync_helper=/usr/local/lib/omarchy-plymouth-ttfx-colors-sync
 installed_hashes=$state_dir/installed.sha256
 recovery_theme_dir=/usr/share/plymouth/themes/omarchy-static
 # The bootloader theme (Limine or GRUB): renderer and apply script. What the
@@ -76,6 +77,9 @@ managed_files() {
     /etc/systemd/system/plymouth-quit-wait.service.d/10-omarchy-ttfx-deactivated.conf \
     /etc/systemd/system/omarchy-plymouth-reap.service \
     /etc/systemd/system/omarchy-plymouth-reap.timer \
+    /etc/systemd/system/omarchy-plymouth-ttfx-colors.path \
+    /etc/systemd/system/omarchy-plymouth-ttfx-colors.service \
+    "$colors_sync_helper" \
     /usr/share/omarchy/bin/omarchy-plymouth-handoff \
     /usr/share/omarchy/bin/omarchy-plymouth-reap \
     /usr/share/omarchy/default/hypr/plymouth-handoff.lua \

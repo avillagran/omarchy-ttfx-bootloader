@@ -267,6 +267,12 @@ install -m 0644 "$root/default/pacman/hooks/85-omarchy-plymouth-ttfx-reapply.hoo
   /etc/pacman.d/hooks/85-omarchy-plymouth-ttfx-reapply.hook
 install -m 0644 "$root/default/pacman/hooks/92-omarchy-plymouth-ttfx-verify.hook" \
   /etc/pacman.d/hooks/92-omarchy-plymouth-ttfx-verify.hook
+# Watch /var/lib/omarchy/login/colors so theme changes update early-boot Plymouth colors.
+install -m 0755 "$root/scripts/plymouth-colors-sync.sh" "$colors_sync_helper"
+install -m 0644 "$root/default/systemd/system/omarchy-plymouth-ttfx-colors.path" \
+  /etc/systemd/system/omarchy-plymouth-ttfx-colors.path
+install -m 0644 "$root/default/systemd/system/omarchy-plymouth-ttfx-colors.service" \
+  /etc/systemd/system/omarchy-plymouth-ttfx-colors.service
 # Clean up any stale QML-splash color watcher left by an earlier omarchy-splash test.
 systemctl disable --now omarchy-ttfx-splash-colors.path omarchy-ttfx-splash-colors.service 2>/dev/null || true
 rm -f -- /etc/systemd/system/omarchy-ttfx-splash-colors.path \
@@ -318,7 +324,11 @@ plymouth-set-default-theme | grep -Fx omarchy >/dev/null
 # distributions and hand-kept UKIs must remain outside this transaction.
 
 record_installed_hashes
+if [[ -f /var/lib/omarchy/login/colors ]]; then
+  sha256sum -- /var/lib/omarchy/login/colors | cut -d' ' -f1 >"$state_dir/bundled-colors.sha256"
+fi
 : >"$state_dir/.installed"
+systemctl enable --now omarchy-plymouth-ttfx-colors.path >/dev/null 2>&1 || true
 committed=true
 trap - ERR HUP INT TERM EXIT
 

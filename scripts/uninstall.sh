@@ -59,6 +59,7 @@ fi
 if [[ -x $boot_theme_apply ]] && ! "$boot_theme_apply" --remove; then
   echo "The bootloader theme could not be removed; see /var/lib/omarchy-boot-theme." >&2
 fi
+systemctl disable --now omarchy-plymouth-ttfx-colors.path omarchy-plymouth-ttfx-colors.service 2>/dev/null || true
 
 left=()
 while IFS= read -r path; do

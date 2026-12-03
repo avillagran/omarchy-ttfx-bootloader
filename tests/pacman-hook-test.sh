@@ -186,3 +186,35 @@ FAKE_INSTALL_LOG="$fixture/splash-install.log" \
   bash "$hook" verify
 [[ ! -e $fixture/splash-install.log ]] || fail "verify ran on an omarchy-splash host"
 pass "omarchy-splash hosts without plymouth are left untouched"
+
+# 6. Plymouth theme color sync rebuilds only when /var/lib/omarchy/login/colors changes.
+colors_sync="$root/scripts/plymouth-colors-sync.sh"
+sr4="$fixture/case4-colors-sync"
+setup_sysroot "$sr4"
+mkdir -p "$sr4/var/lib/omarchy/login"
+printf 'background=#1c1c1e\nforeground=#f5f5f7\naccent=#ff9f0a\n' >"$sr4/var/lib/omarchy/login/colors"
+cat >"$fake_bin/fake-rebuild" <<'EOF'
+#!/bin/bash
+printf 'rebuilt\n' >>"${FAKE_REBUILD_LOG:?}"
+EOF
+chmod 0755 "$fake_bin/fake-rebuild"
+rm -f "$fixture/rebuild.log"
+FAKE_REBUILD_LOG="$fixture/rebuild.log" \
+  OMARCHY_TTFX_COLORS_ROOT="$sr4" \
+  OMARCHY_TTFX_COLORS_REBUILD_CMD="$fake_bin/fake-rebuild" \
+  bash "$colors_sync"
+[[ $(wc -l <"$fixture/rebuild.log") -eq 1 ]] || fail "colors sync did not rebuild on first theme color change"
+# Second run with same colors must be a no-op.
+FAKE_REBUILD_LOG="$fixture/rebuild.log" \
+  OMARCHY_TTFX_COLORS_ROOT="$sr4" \
+  OMARCHY_TTFX_COLORS_REBUILD_CMD="$fake_bin/fake-rebuild" \
+  bash "$colors_sync"
+[[ $(wc -l <"$fixture/rebuild.log") -eq 1 ]] || fail "colors sync rebuilt redundantly when colors were unchanged"
+# Changing colors triggers exactly one more rebuild.
+printf 'background=#0b0d10\nforeground=#ffffff\naccent=#7aa2f7\n' >"$sr4/var/lib/omarchy/login/colors"
+FAKE_REBUILD_LOG="$fixture/rebuild.log" \
+  OMARCHY_TTFX_COLORS_ROOT="$sr4" \
+  OMARCHY_TTFX_COLORS_REBUILD_CMD="$fake_bin/fake-rebuild" \
+  bash "$colors_sync"
+[[ $(wc -l <"$fixture/rebuild.log") -eq 2 ]] || fail "colors sync did not rebuild when colors changed"
+pass "theme color sync rebuilds once per palette change and skips duplicates"

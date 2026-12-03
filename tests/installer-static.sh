@@ -5,7 +5,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 fail() { printf 'not ok - %s\n' "$1" >&2; exit 1; }
 pass() { printf 'ok - %s\n' "$1"; }
 
-for script in install.sh uninstall.sh scripts/common.sh scripts/install.sh scripts/install-qml-splash.sh scripts/pacman-hook.sh scripts/uninstall.sh bin/omarchy-plymouth-*; do
+for script in install.sh uninstall.sh scripts/common.sh scripts/install.sh scripts/install-qml-splash.sh scripts/pacman-hook.sh scripts/plymouth-colors-sync.sh scripts/uninstall.sh bin/omarchy-plymouth-*; do
   # The reaper is Python; it is parsed below.
   [[ $script == bin/omarchy-plymouth-reap ]] || bash -n "$root/$script"
 done
@@ -181,9 +181,14 @@ for hook_file in \
   /etc/pacman.d/hooks/15-omarchy-plymouth-ttfx-save.hook \
   /etc/pacman.d/hooks/85-omarchy-plymouth-ttfx-reapply.hook \
   /etc/pacman.d/hooks/92-omarchy-plymouth-ttfx-verify.hook \
-  /usr/local/lib/omarchy-plymouth-ttfx-pacman-hook; do
+  /usr/local/lib/omarchy-plymouth-ttfx-pacman-hook \
+  /etc/systemd/system/omarchy-plymouth-ttfx-colors.path \
+  /etc/systemd/system/omarchy-plymouth-ttfx-colors.service \
+  /usr/local/lib/omarchy-plymouth-ttfx-colors-sync; do
   grep -Fx "$hook_file" <<<"$managed" >/dev/null || fail "managed files miss $hook_file"
 done
 grep -F 'pacman-hook.sh' "$root/scripts/install.sh" >/dev/null || fail "installer does not install pacman hook helper"
+grep -F 'plymouth-colors-sync.sh' "$root/scripts/install.sh" >/dev/null || fail "installer does not install colors sync helper"
+grep -F 'omarchy-plymouth-ttfx-colors.path' "$root/scripts/uninstall.sh" >/dev/null || fail "uninstaller does not disable colors watcher"
 grep -F '/etc/pacman.d/hooks' "$root/scripts/uninstall.sh" >/dev/null || fail "uninstaller does not clean /etc/pacman.d/hooks"
-pass "pacman upgrade hooks are installed, managed, and removed on uninstall"
+pass "pacman upgrade hooks and theme color sync are installed, managed, and removed on uninstall"
