@@ -2,9 +2,9 @@
 # (prebuilt) mode, built by scripts/build-prebuilt.sh. Parsed as data by
 # scripts/common.sh.
 abi=26.134.222
-release=https://github.com/avillagran/omarchy-ttfx-bootloader/releases/download/plymouth-ttfx-26.134.222-r3
-source_commit=68b1afea393d62e7bf734aa2cb186d7555a9776e
-x86_64=354e1241cb25ea9b4ef2c963c71ecfe8f226520c1a0ad3e8044cd0686cd00824
-aarch64=d2b1b69e6b4c7c1af9b2ea895a9ad72b1b2c80c3b545987988c70a8304aefd23
-continuity_x86_64=1e91e71cd0af8d98ce9e96f46ca98f35cf1358320b6115dc08433864158dfd50
-continuity_aarch64=1d6bf348cc8c16d7edc2bac0dea65d5559ecfd67caab5404ffe2473f3d235293
+release=https://github.com/avillagran/omarchy-ttfx-bootloader/releases/download/plymouth-ttfx-26.134.222-r4
+source_commit=a52c64cd6c454a7d5c7ac0834c175788817f1f48
+x86_64=8042fef00a8463289e224cf21472ff7b417cec3605675ca614f4446513052e60
+aarch64=50776dc60cc2e2149e57b0ae716b25c423711a70a9be3c9e57b572a00ad72ff1
+continuity_x86_64=46cf008b5c4d680b63b0fd50980144598adea31283f994ddb1acc4a069de9916
+continuity_aarch64=5cde4f41fbdce684b8734a0c20c6086006f66fe39d3f692d2fad817c6086d58b
