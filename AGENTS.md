@@ -97,3 +97,41 @@ changes. The individual checks include:
 - Do not add recursive fixture cleanup; retain directories for inspection.
 - Symlink fixtures must use targets inside their own temporary directory.
 - Rootless staging verifies the module without activating it on the host.
+
+## Release and verification workflow
+
+1. **Iterate off `main`:** Never push work-in-progress commits or re-pin root
+   `install.sh` / `uninstall.sh` on `main` while still debugging. Develop on a
+   feature branch (or local working tree) and sync to test hardware via `rsync`.
+2. **Verify locally and on real hardware first:** Run `bash tests/verify.sh`
+   (or the installer + plugin tests on target arch) and confirm a real reboot
+   (boot + LUKS + handoff to desktop + shutdown/reboot) visually on both
+   `aarch64` and `x86_64` before touching `main`.
+3. **Keep `prebuilt/manifest` in sync with `native/`:** Whenever `native/`
+   changes, build both architectures with `scripts/build-prebuilt.sh`, publish
+   the GitHub release assets, download each asset and verify its sha256 in
+   `prebuilt/manifest` **before** re-pinning `install.sh` / `uninstall.sh` on
+   `main`, so the default `--prebuilt` one-liner never lags behind `scripts/`.
+4. **Single final pin on `main`:** Only after steps 1–3 pass, merge/push to
+   `main`, download the GitHub archive tarball for that exact commit, verify
+   its sha256, and update root `install.sh` and `uninstall.sh` in one commit.
+5. **Plymouth ↔ Omarchy 4.6 QML handoff invariants:**
+   - `ttfx-plymouth.so` draws `162×20` cells at `cell_height = 10` logical px
+     (`826×200` logical px, `y = floor((H - h) * 9 / 20)`). `TtfxLogo` computes
+     `cellHeight = floor(width * dpr * 100 / (162 * 51))`; use an `827` logical
+     px container (not `826`, which truncates `19.995` to `19` at 2x) in
+     `ShutdownCover.qml` and in `startup-cover.qml` whenever
+     `/run/omarchy-plymouth-handoff.state` is present.
+   - Always import `qs.Commons as Commons` and reference `Commons.Color.*` in
+     QML under Qt 6.10+ (`QtQuick` shadows unqualified `Color`).
+   - On Omarchy 4.6 (`startup-cover.qml` present), configure `Outro=desktop` so
+     Plymouth keeps the drawn progress bar in its retained handoff frame on
+     boot and writes its exact drawn fraction to `/run/omarchy-splash-progress`,
+     while Plymouth still plays the reverse outro on shutdown/reboot, and do
+     not add the Omarchy 4.5 `autostart.lua` handoff.
+   - In `startup-cover.qml`, when handing off from Plymouth (`plymouthHandoff`),
+     render Plymouth's exact `progress_box.png` / `progress_bar.png` at
+     `y = logo.y + logo.height + 43 * u` (`24 + (48 - 10) / 2`). On reveal,
+     animate the bar to 100% (`180 ms`), then hide it immediately (`barOpacity = 0`,
+     `visible: barShown && barOpacity > 0`) as the reverse TTFX dissolve starts
+     over the emerging desktop.

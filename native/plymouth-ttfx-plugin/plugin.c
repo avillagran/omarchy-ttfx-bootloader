@@ -155,6 +155,7 @@ struct _ply_boot_splash_plugin {
   bool progress_visible;
   bool boot_progress_allowed;
   double progress_fraction;
+  double progress_drawn_fraction;
   uint64_t progress_started_ns;
   uint64_t seed;
   uint32_t background_color;
@@ -294,6 +295,7 @@ static bool ensure_progress_assets(ply_boot_splash_plugin_t *plugin)
 static void stop_progress(ply_boot_splash_plugin_t *plugin)
 {
   plugin->progress_visible = false;
+  plugin->progress_drawn_fraction = 0.0;
   plugin->progress_started_ns = 0U;
 }
 
@@ -304,6 +306,7 @@ static void start_progress(ply_boot_splash_plugin_t *plugin)
     return;
   plugin->progress_visible = true;
   plugin->progress_fraction = 0.0;
+  plugin->progress_drawn_fraction = 0.0;
   plugin->progress_started_ns = plugin->clock_ns != NULL ? plugin->clock_ns() : 0U;
 }
 
@@ -1044,6 +1047,12 @@ static void on_draw(void *user_data,
   }
   if (view->plugin->progress_visible) {
     draw_progress(view, pixel_buffer);
+    view->plugin->progress_drawn_fraction = view->plugin->progress_fraction;
+    /* When handing off to Omarchy 4.6's startup-cover.qml (Outro=desktop),
+     * keep the drawn progress bar in the retained fbcon/handoff frame so the
+     * bar stays continuous across Plymouth -> Hyprland without disappearing. */
+    if (!view->plugin->idle && view->plugin->outro_desktop && !view->plugin->is_shutdown_mode)
+      capture_full_frame(view, pixel_buffer, x, y, width, height);
   } else {
     if (view->state.prompt_visible &&
         view->plugin->state.prompt_mode == TTFX_PROMPT_PASSWORD &&
@@ -1322,8 +1331,8 @@ static void publish_splash_progress(const ply_boot_splash_plugin_t *plugin)
 
   if (plugin == NULL || !plugin->outro_desktop || plugin->is_shutdown_mode)
     return;
-  if (plugin->progress_visible && plugin->progress_fraction > 0.0) {
-    double clamped = plugin->progress_fraction > 0.95 ? 0.95 : plugin->progress_fraction;
+  if (plugin->progress_visible && plugin->progress_drawn_fraction > 0.0) {
+    double clamped = plugin->progress_drawn_fraction > 0.95 ? 0.95 : plugin->progress_drawn_fraction;
     len = snprintf(buf, sizeof(buf), "%.4f\n", clamped);
   } else {
     len = snprintf(buf, sizeof(buf), "none\n");
@@ -2582,6 +2591,12 @@ static void on_boot_progress(ply_boot_splash_plugin_t *plugin,
                              double fraction_done)
 {
   (void)duration;
+  /* When handing off to the desktop startup cover (Outro=desktop), systemd
+   * reports 1.0 before the compositor and shell start, which would jump the
+   * bar to 100% prematurely. Let advance_fake_progress() ease smoothly up to
+   * PROGRESS_FAKE_LIMIT (70%) so startup-cover.qml finishes 70%->100%. */
+  if (plugin->outro_desktop && !plugin->is_shutdown_mode)
+    return;
   if (!plugin->progress_visible || fraction_done != fraction_done)
     return;
   if (fraction_done < 0.0)
