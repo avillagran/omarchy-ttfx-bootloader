@@ -132,6 +132,35 @@ changes. The individual checks include:
    - In `startup-cover.qml`, when handing off from Plymouth (`plymouthHandoff`),
      render Plymouth's exact `progress_box.png` / `progress_bar.png` at
      `y = logo.y + logo.height + 43 * u` (`24 + (48 - 10) / 2`). On reveal,
-     animate the bar to 100% (`180 ms`), then hide it immediately (`barOpacity = 0`,
+     glide smoothly to `90%` (`barTo90`, `InOutSine`), then finish `90% -> 100%`
+     (`160 ms`, `OutQuad`), and hide the bar immediately (`barOpacity = 0`,
      `visible: barShown && barOpacity > 0`) as the reverse TTFX dissolve starts
      over the emerging desktop.
+   - **Canonical animation chronology (never regress):**
+     - **Boot (Plymouth → Omarchy 4.6 desktop):**
+       1. LUKS unlock: TTFX animation (`Decrypt` default, active theme accent/bg
+          from `/var/lib/omarchy/login/colors` bundled via `zz-ttfx-kbd-order.conf`).
+       2. Password submit: wordmark settles; Plymouth progress bar (`progress_box.png`
+          / `progress_bar.png` at `y = logo.y + logo.h + 43`) advances smoothly
+          `0% -> ~50%` (capped at `70%`; `on_boot_progress` ignored under
+          `Outro=desktop` so systemd never teleports it to `100%`).
+       3. Plymouth deactivate (`Outro=desktop`): Plymouth does **not** reverse;
+          keeps the settled wordmark + drawn progress bar in the retained frame
+          and writes `progress_drawn_fraction` to `/run/omarchy-splash-progress`.
+       4. `startup-cover.qml` maps at identical geometry (`827` logical px,
+          `y = floor((H - h) * 9 / 20)`) and identical Plymouth progress PNGs;
+          eases bar smoothly from Plymouth's fraction toward `90%`.
+       5. Desktop ready (`reveal`): bar glides smoothly to `90%`, finishes
+          `90% -> 100%` (`160 ms`), hides immediately (`barOpacity = 0`), then
+          TTFX plays a single reverse dissolve (`logoPhase = "reverse"`) over
+          the emerging desktop wallpaper (`ttfxBackdropFade` `250 ms`).
+     - **Shutdown / Reboot (Omarchy 4.6 desktop → Plymouth):**
+       1. `ShutdownCover.qml` fades in (`250 ms`) straight to the settled TTFX
+          wordmark (`phase: "settled"`, `Commons.Color.*`, `827` logical px at
+          `y = floor((H - h) * 9 / 20)` — never flashes stock `"O"` `shutdown.png`
+          while `ttfxLoader` is `Null` or `Loading`).
+       2. `plymouth-{reboot,poweroff}.service` takes DRM master; `ttfx-plymouth.so`
+          holds the identical settled wordmark (`prepare_shutdown_settled`, same
+          position/size/theme colors, zero jump).
+       3. `become_idle` before poweroff/reboot: Plymouth plays a single reverse
+          TTFX dissolve to the plain theme background and powers off/reboots.
