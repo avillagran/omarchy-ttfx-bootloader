@@ -220,8 +220,17 @@ if [[ ! -e $state_dir/omarchy-static && ! -e $state_dir/omarchy-static.absent ]]
   fi
 fi
 
+has_omarchy_startup_cover=false
+[[ -f /usr/share/omarchy/shell/startup-cover.qml ]] && has_omarchy_startup_cover=true
+
 install -m 0755 "$root/bin/omarchy-plymouth-ttfx-install" "$helper"
 install -m 0644 "$root/default/plymouth/omarchy.plymouth" /usr/share/omarchy/default/plymouth/omarchy.plymouth
+# On Omarchy 4.6, startup-cover.qml owns the boot reverse outro on desktop
+# reveal, so Plymouth holds its settled frame on boot (Outro=desktop) and still
+# plays the reverse outro on shutdown/reboot.
+if $has_omarchy_startup_cover; then
+  sed -i '/^PlaybackMode=/a Outro=desktop' /usr/share/omarchy/default/plymouth/omarchy.plymouth
+fi
 install -m 0644 "$root/default/plymouth/omarchy.script" /usr/share/omarchy/default/plymouth/omarchy.script
 install -m 0644 "$root/default/plymouth/omarchy.script" /usr/share/plymouth/themes/omarchy/omarchy.script
 install -m 0644 "$root/default/plymouth/ttfx-effects.txt" /usr/share/omarchy/default/plymouth/ttfx-effects.txt
@@ -299,7 +308,7 @@ cache_hook_asset() {
   install -d -m 0755 "$state_dir/assets${target%/*}"
   install -m "$mode" "$src" "$state_dir/assets$target"
 }
-cache_hook_asset 0644 "$root/default/plymouth/omarchy.plymouth" /usr/share/omarchy/default/plymouth/omarchy.plymouth
+cache_hook_asset 0644 /usr/share/omarchy/default/plymouth/omarchy.plymouth /usr/share/omarchy/default/plymouth/omarchy.plymouth
 cache_hook_asset 0644 "$root/default/plymouth/omarchy.script" /usr/share/omarchy/default/plymouth/omarchy.script
 cache_hook_asset 0644 "$root/default/plymouth/omarchy.script" /usr/share/plymouth/themes/omarchy/omarchy.script
 cache_hook_asset 0644 "$root/default/plymouth/ttfx-effects.txt" /usr/share/omarchy/default/plymouth/ttfx-effects.txt
@@ -316,9 +325,7 @@ done
 # Omarchy 4.6 ships its own startup-cover.qml, ShutdownCover.qml, and greeter
 # splash UI. Keep those aligned with TTFX (and cached for the pacman hook) so
 # startup/shutdown animations match Plymouth with no "O" icon flash.
-has_omarchy_startup_cover=false
-if [[ -f /usr/share/omarchy/shell/startup-cover.qml ]]; then
-  has_omarchy_startup_cover=true
+if $has_omarchy_startup_cover; then
   install -m 0644 "$root/default/splash-ttfx/shell/startup-cover.qml" /usr/share/omarchy/shell/startup-cover.qml
   cache_hook_asset 0644 "$root/default/splash-ttfx/shell/startup-cover.qml" /usr/share/omarchy/shell/startup-cover.qml
 fi

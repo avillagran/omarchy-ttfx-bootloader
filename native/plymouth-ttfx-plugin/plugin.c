@@ -43,6 +43,12 @@
 #ifndef TTFX_DEVICETREE_SOC_PATH
 #define TTFX_DEVICETREE_SOC_PATH "/sys/firmware/devicetree/base/soc"
 #endif
+#ifndef TTFX_LOGIN_COLORS_PATH
+#define TTFX_LOGIN_COLORS_PATH "/var/lib/omarchy/login/colors"
+#endif
+#ifndef TTFX_SPLASH_COLORS_PATH
+#define TTFX_SPLASH_COLORS_PATH "/usr/lib/omarchy-splash/colors"
+#endif
 #define FIRMWARE_MARK_IMAGE "boot-mark.png"
 #define FIRMWARE_MARK_MAX_SCALE 8
 /* Display-swap bridge: how often the helper thread looks for the new
@@ -193,6 +199,7 @@ struct _ply_boot_splash_plugin {
    * is (to become) the plain background. */
   bool outro_enabled;
   bool outro_desktop;
+  bool is_shutdown_mode;
   unsigned int outro_ms;
   bool outro_mode_allowed;
   bool outro_recording;
@@ -406,9 +413,12 @@ static bool initialize_engine(ply_boot_splash_plugin_t *plugin)
     ttfx_state_disable_animation(&plugin->state);
     return false;
   }
-  /* The outro needs the playback recorded from its first frame. Without
-   * a record (refused or out of memory) idle simply skips the outro. */
-  plugin->outro_recording = plugin->outro_enabled && plugin->outro_mode_allowed &&
+  /* The outro needs the playback recorded from its first frame. With
+   * Outro=desktop, the desktop startup cover owns the boot outro while
+   * Plymouth still plays the reverse outro on shutdown and reboot. */
+  bool outro_wanted = plugin->outro_enabled ||
+      (plugin->outro_desktop && plugin->is_shutdown_mode);
+  plugin->outro_recording = outro_wanted && plugin->outro_mode_allowed &&
       ttfx_engine_record_history(plugin->engine, OUTRO_HISTORY_FRAMES,
                                  OUTRO_HISTORY_BYTES) == TTFX_STATUS_OK;
   return true;
@@ -1319,7 +1329,8 @@ static void publish_handoff(ply_boot_splash_plugin_t *plugin)
       described.display_width = (uint32_t)ply_pixel_display_get_width(single->display);
       described.display_height = (uint32_t)ply_pixel_display_get_height(single->display);
       /* Only the boot splash hands its outro to the desktop. */
-      described.outro_desktop = plugin->outro_desktop && plugin->outro_mode_allowed;
+      described.outro_desktop = plugin->outro_desktop && plugin->outro_mode_allowed &&
+          !plugin->is_shutdown_mode;
       described.outro_ms = plugin->outro_ms;
     }
     plugin->handoff_published = ttfx_handoff_publish(plugin->handoff_directory, &described);
@@ -1968,9 +1979,9 @@ static ply_boot_splash_plugin_t *create_plugin(ply_key_file_t *key_file)
       animation_enabled = false;
   }
   if (!plugin->has_accent_color) {
-    load_splash_colors_file(plugin, "/var/lib/omarchy/login/colors");
+    load_splash_colors_file(plugin, TTFX_LOGIN_COLORS_PATH);
     if (!plugin->has_accent_color)
-      load_splash_colors_file(plugin, "/usr/lib/omarchy-splash/colors");
+      load_splash_colors_file(plugin, TTFX_SPLASH_COLORS_PATH);
   }
   free(configured_mode);
   free(configured_enabled);
@@ -2481,6 +2492,7 @@ static bool show_splash_screen(ply_boot_splash_plugin_t *plugin,
   if (plugin->visible)
     return plugin->loop == loop;
   plugin->boot_progress_allowed = mode == PLY_BOOT_SPLASH_MODE_BOOT_UP;
+  plugin->is_shutdown_mode = is_shutdown_or_reboot;
   /* Boot hands over to a desktop; shutdown and reboot hold the settled
    * wordmark seamlessly from ShutdownCover and dissolve in reverse at
    * become_idle right before poweroff. */
