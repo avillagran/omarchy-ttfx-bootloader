@@ -42,6 +42,7 @@ splash_managed_files() {
     /usr/share/omarchy/default/splash/ui/AnimatedLogo.qml \
     /usr/share/omarchy/default/splash/ui/Splash.qml \
     /usr/share/omarchy/shell/startup-cover.qml \
+    /usr/share/omarchy/shell/services/ShutdownCover.qml \
     /etc/initcpio/install/omarchy-splash \
     /etc/initcpio/hooks/omarchy-splash \
     /usr/local/lib/omarchy-ttfx-splash-colors-sync \
@@ -83,6 +84,11 @@ managed_files() {
     /usr/share/omarchy/bin/omarchy-plymouth-handoff \
     /usr/share/omarchy/bin/omarchy-plymouth-reap \
     /usr/share/omarchy/default/hypr/plymouth-handoff.lua \
+    /usr/share/omarchy/default/splash/ui/AnimatedLogo.qml \
+    /usr/share/omarchy/default/splash/ui/Logo.qml \
+    /usr/share/omarchy/default/splash/ui/Splash.qml \
+    /usr/share/omarchy/shell/startup-cover.qml \
+    /usr/share/omarchy/shell/services/ShutdownCover.qml \
     /usr/share/uwsm/env.d/20-omarchy-ttfx-adopt \
     "$continuity_dir/omarchy-plymouth-continuity" \
     "$continuity_dir/omarchy-plymouth-continuity-run" \

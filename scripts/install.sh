@@ -313,6 +313,28 @@ for command in "${runtime_commands[@]}"; do
   cache_hook_asset 0755 "$root/bin/$command" "/usr/share/omarchy/bin/$command"
 done
 
+# Omarchy 4.6 ships its own startup-cover.qml, ShutdownCover.qml, and greeter
+# splash UI. Keep those aligned with TTFX (and cached for the pacman hook) so
+# startup/shutdown animations match Plymouth with no "O" icon flash.
+has_omarchy_startup_cover=false
+if [[ -f /usr/share/omarchy/shell/startup-cover.qml ]]; then
+  has_omarchy_startup_cover=true
+  install -m 0644 "$root/default/splash-ttfx/shell/startup-cover.qml" /usr/share/omarchy/shell/startup-cover.qml
+  cache_hook_asset 0644 "$root/default/splash-ttfx/shell/startup-cover.qml" /usr/share/omarchy/shell/startup-cover.qml
+fi
+if [[ -f /usr/share/omarchy/shell/services/ShutdownCover.qml ]]; then
+  install -m 0644 "$root/default/splash-ttfx/shell/services/ShutdownCover.qml" /usr/share/omarchy/shell/services/ShutdownCover.qml
+  cache_hook_asset 0644 "$root/default/splash-ttfx/shell/services/ShutdownCover.qml" /usr/share/omarchy/shell/services/ShutdownCover.qml
+fi
+if [[ -f /usr/share/omarchy/default/splash/ui/Logo.qml ]]; then
+  install -m 0644 "$root/default/splash-ttfx/ui/AnimatedLogo.qml" /usr/share/omarchy/default/splash/ui/AnimatedLogo.qml
+  install -m 0644 "$root/default/splash-ttfx/ui/Logo.qml" /usr/share/omarchy/default/splash/ui/Logo.qml
+  install -m 0644 "$root/default/splash-ttfx/ui/Splash.qml" /usr/share/omarchy/default/splash/ui/Splash.qml
+  cache_hook_asset 0644 "$root/default/splash-ttfx/ui/AnimatedLogo.qml" /usr/share/omarchy/default/splash/ui/AnimatedLogo.qml
+  cache_hook_asset 0644 "$root/default/splash-ttfx/ui/Logo.qml" /usr/share/omarchy/default/splash/ui/Logo.qml
+  cache_hook_asset 0644 "$root/default/splash-ttfx/ui/Splash.qml" /usr/share/omarchy/default/splash/ui/Splash.qml
+fi
+
 current=$(PATH=/usr/share/omarchy/bin:/usr/local/bin:/usr/bin omarchy-plymouth-effect-set current)
 [[ $current != off ]] || { echo "Installed effect getter still resolves to Off." >&2; exit 1; }
 ! grep -F 'add_option "Off"' /usr/share/omarchy/bin/omarchy-plymouth-effect-switcher >/dev/null || {
@@ -341,12 +363,18 @@ if ! runuser -u "$invoking_user" -- python3 "$root/scripts/menu-extension.py" ad
   menu_status="not added to the menu (see the message above); the boot animation is installed"
 fi
 
-# Hyprland starts the continuity client from a block in the user's autostart,
-# edited as that user and only inside our markers, like the menu.
-handoff_status="desktop handoff added to Hyprland's autostart"
-if ! runuser -u "$invoking_user" -- python3 "$root/scripts/hypr-block.py" add \
-  "$hypr_autostart" "$root/default/hypr/ttfx-hypr-block.lua"; then
-  handoff_status="desktop handoff not added to Hyprland (see the message above); the boot animation is installed"
+# Hyprland starts the continuity client from a block in the user's autostart on
+# Omarchy 4.5. On Omarchy 4.6, omarchy-launch-shell already runs startup-cover.qml,
+# so remove the continuity block to prevent two overlapping startup covers.
+if $has_omarchy_startup_cover; then
+  handoff_status="desktop startup/shutdown covers synced with Omarchy 4.6"
+  runuser -u "$invoking_user" -- python3 "$root/scripts/hypr-block.py" remove "$hypr_autostart" >/dev/null 2>&1 || true
+else
+  handoff_status="desktop handoff added to Hyprland's autostart"
+  if ! runuser -u "$invoking_user" -- python3 "$root/scripts/hypr-block.py" add \
+    "$hypr_autostart" "$root/default/hypr/ttfx-hypr-block.lua"; then
+    handoff_status="desktop handoff not added to Hyprland (see the message above); the boot animation is installed"
+  fi
 fi
 
 # The bootloader theme shows the same mark in Limine or GRUB. Like the menu, a

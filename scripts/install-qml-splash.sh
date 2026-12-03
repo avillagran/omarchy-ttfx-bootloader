@@ -126,6 +126,9 @@ install -m 0644 "$root/default/splash-ttfx/ui/Logo.qml" /usr/share/omarchy/defau
 install -m 0644 "$root/default/splash-ttfx/ui/AnimatedLogo.qml" /usr/share/omarchy/default/splash/ui/AnimatedLogo.qml
 install -m 0644 "$root/default/splash-ttfx/ui/Splash.qml" /usr/share/omarchy/default/splash/ui/Splash.qml
 install -m 0644 "$root/default/splash-ttfx/shell/startup-cover.qml" /usr/share/omarchy/shell/startup-cover.qml
+if [[ -f /usr/share/omarchy/shell/services/ShutdownCover.qml ]]; then
+  install -m 0644 "$root/default/splash-ttfx/shell/services/ShutdownCover.qml" /usr/share/omarchy/shell/services/ShutdownCover.qml
+fi
 install -m 0644 "$root/default/splash-ttfx/initcpio/omarchy-splash" /etc/initcpio/install/omarchy-splash
 install -m 0644 "$root/default/splash-ttfx/hooks/omarchy-splash" /etc/initcpio/hooks/omarchy-splash
 install -m 0644 "$root/default/plymouth/ttfx-effects.txt" /usr/share/omarchy/default/plymouth/ttfx-effects.txt

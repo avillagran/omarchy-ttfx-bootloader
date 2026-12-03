@@ -6,7 +6,7 @@ import QtQuick.Shapes
 // Two thirds of the SVG's size puts its 15-unit pixels on a 10px grid (81x19),
 // about the 800px width of Plymouth's logo.png.
 //
-// With the optional Omarchy.Ttfx module (native/ttfx-qml) installed, TTFX plays
+// With the optional Omarchy.Ttfx module (omarchy-plymouth-ttfx) installed, TTFX plays
 // the wordmark instead (AnimatedLogo.qml). Without the module, or with an
 // effect it can't start, the shape shows.
 Item {

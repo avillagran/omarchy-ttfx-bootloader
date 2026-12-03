@@ -170,7 +170,7 @@ ShellRoot {
       target: root
       property: "coverOpacity"
       to: 0
-      duration: Style.duration(600)
+      duration: Style.duration(250)
       easing.type: Easing.OutCubic
     }
 

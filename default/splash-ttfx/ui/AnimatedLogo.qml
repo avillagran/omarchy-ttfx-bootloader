@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell.Io
 import Omarchy.Ttfx as Ttfx
 
-// The Omarchy wordmark played by TTFX (native/ttfx-qml), which Logo.qml loads
+// The Omarchy wordmark played by TTFX (omarchy-plymouth-ttfx), which Logo.qml loads
 // in place of its shape when the optional Omarchy.Ttfx module is installed:
 // looping while the splash waits and asks for the password, then once to its
 // end after Enter, a little faster, where it holds the whole logo.
