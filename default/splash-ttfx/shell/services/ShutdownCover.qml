@@ -167,12 +167,14 @@ Item {
 
         Loader {
           id: ttfxLoader
-          // Match Plymouth's ttfx-plymouth.so geometry (826x200 in Plymouth
-          // logical units at y = (H - h) * 9 / 20) so the handoff has zero jump.
-          width: Math.min(826 * panel.imageUnit, Math.max(0, parent.width - 80))
-          height: Math.round(width * 20 / (162 * 0.51))
+          // Match Plymouth's ttfx-plymouth.so geometry (162*10*0.51 = 826.2 ->
+          // 827px container so TtfxLogo's floor(width*dpr*100/(162*51)) hits the
+          // exact same integer cellHeight as Plymouth at 1x and 2x, at
+          // y = floor((H - h) * 9 / 20)).
+          width: Math.min(827 * panel.imageUnit, Math.max(0, parent.width - 80))
+          height: Math.min(Math.round(200 * panel.imageUnit), Math.round(width * 20 / (162 * 0.51)))
           x: Math.round((parent.width - width) / 2)
-          y: Math.round((parent.height - height) * 9 / 20)
+          y: Math.floor((parent.height - height) * 9 / 20)
           Component.onCompleted: {
             if (root.logoUrl) {
               setSource(root.logoUrl, {

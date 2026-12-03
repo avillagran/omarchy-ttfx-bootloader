@@ -10,6 +10,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/ioctl.h>
 #include <linux/fb.h>
 
@@ -48,6 +49,9 @@
 #endif
 #ifndef TTFX_SPLASH_COLORS_PATH
 #define TTFX_SPLASH_COLORS_PATH "/usr/lib/omarchy-splash/colors"
+#endif
+#ifndef TTFX_SPLASH_PROGRESS_PATH
+#define TTFX_SPLASH_PROGRESS_PATH "/run/omarchy-splash-progress"
 #endif
 #define FIRMWARE_MARK_IMAGE "boot-mark.png"
 #define FIRMWARE_MARK_MAX_SCALE 8
@@ -1309,12 +1313,46 @@ static void publish_outro_handoff(ply_boot_splash_plugin_t *plugin)
   plugin->outro_published = true;
 }
 
+static void publish_splash_progress(const ply_boot_splash_plugin_t *plugin)
+{
+  char buf[32];
+  int len;
+  int fd;
+  char tmp_path[sizeof(TTFX_SPLASH_PROGRESS_PATH) + 8U];
+
+  if (plugin == NULL || !plugin->outro_desktop || plugin->is_shutdown_mode)
+    return;
+  if (plugin->progress_visible && plugin->progress_fraction > 0.0) {
+    double clamped = plugin->progress_fraction > 0.95 ? 0.95 : plugin->progress_fraction;
+    len = snprintf(buf, sizeof(buf), "%.4f\n", clamped);
+  } else {
+    len = snprintf(buf, sizeof(buf), "none\n");
+  }
+  if (len <= 0 || (size_t)len >= sizeof(buf))
+    return;
+  if (snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", TTFX_SPLASH_PROGRESS_PATH) >= (int)sizeof(tmp_path))
+    return;
+  fd = open(tmp_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+  if (fd < 0)
+    return;
+  if (write(fd, buf, (size_t)len) == (ssize_t)len) {
+    (void)fchmod(fd, 0644);
+    (void)close(fd);
+    if (rename(tmp_path, TTFX_SPLASH_PROGRESS_PATH) != 0)
+      (void)unlink(tmp_path);
+  } else {
+    (void)close(fd);
+    (void)unlink(tmp_path);
+  }
+}
+
 static void publish_handoff(ply_boot_splash_plugin_t *plugin)
 {
   if (plugin->outro_plain) {
     publish_outro_handoff(plugin);
     return;
   }
+  publish_splash_progress(plugin);
   publish_frame_to_fbcon(plugin);
   if (plugin->drawn_valid && plugin->state.animation_enabled && !plugin->static_degraded) {
     plugin->cells = plugin->drawn_cells;
@@ -1396,7 +1434,8 @@ static void finish_become_idle(ply_boot_splash_plugin_t *plugin)
   plugin->success_pending = false;
   plugin->success_started_ns = 0U;
   plugin->outro_active = false;
-  stop_progress(plugin);
+  if (!(plugin->outro_desktop && !plugin->is_shutdown_mode))
+    stop_progress(plugin);
   plugin->idle = true;
   stop_animation(plugin);
   if (plugin->state.prompt_mode != TTFX_PROMPT_NONE) {
@@ -1478,7 +1517,8 @@ static void become_idle(ply_boot_splash_plugin_t *plugin, ply_trigger_t *idle_tr
     ply_trigger_pull(idle_trigger, NULL);
     return;
   }
-  stop_progress(plugin);
+  if (!(plugin->outro_desktop && !plugin->is_shutdown_mode))
+    stop_progress(plugin);
   plugin->idle_trigger = idle_trigger;
   /* No animation was shown yet: there is nothing to play to its end. */
   if (end_firmware_hold(plugin, "firmware hold: released (idle)")) {

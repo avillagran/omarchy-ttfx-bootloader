@@ -204,6 +204,7 @@ static TtfxCell mock_cells[162U * 20U];
 #define TTFX_KMSG_PATH "/nonexistent/ttfx-test-kmsg"
 #define TTFX_LOGIN_COLORS_PATH "/nonexistent/ttfx-test-login-colors"
 #define TTFX_SPLASH_COLORS_PATH "/nonexistent/ttfx-test-splash-colors"
+#define TTFX_SPLASH_PROGRESS_PATH "/nonexistent/ttfx-test-splash-progress"
 /* Never read the host's sysfs: firmware-hold tests point these at fixtures
  * under ${TMPDIR:-/var/tmp}; every other test sees no device-tree framebuffer
  * and no firmware display, so it keeps the behaviour without the hold. */
