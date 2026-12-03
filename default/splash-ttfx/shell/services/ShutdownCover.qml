@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons
+import qs.Commons as Commons
 
 // Fullscreen shutdown/reboot cover: fades straight from the desktop into the
 // exact Omarchy logo screen Plymouth renders (/var/lib/omarchy/login/shutdown.png,
@@ -130,7 +131,8 @@ Item {
       required property var modelData
       readonly property real imageUnit: root.imageUnitFor(Hyprland.monitorFor(modelData), modelData)
       readonly property bool ttfxReady: ttfxLoader.status === Loader.Ready && !!ttfxLoader.item && ttfxLoader.item.ttfxReady
-      readonly property bool ttfxPending: ttfxLoader.status === Loader.Loading
+      readonly property bool ttfxPending: !!root.logoUrl &&
+        (ttfxLoader.status === Loader.Null || ttfxLoader.status === Loader.Loading)
       readonly property bool imageReady: !ttfxPending && (ttfxReady || shutdownImage.status === Image.Ready ||
         (shutdownImage.status === Image.Error && (root.useFallback || !root.fallbackImageUrl)))
 
@@ -159,7 +161,7 @@ Item {
 
       Rectangle {
         anchors.fill: parent
-        color: panel.ttfxReady ? Color.splashBackground : "#000000"
+        color: panel.ttfxReady ? Commons.Color.splashBackground : "#000000"
         opacity: root.coverOpacity
         clip: true
 
@@ -171,10 +173,18 @@ Item {
           height: Math.round(width * 20 / (162 * 0.51))
           x: Math.round((parent.width - width) / 2)
           y: Math.round((parent.height - height) * 9 / 20)
-          source: root.logoUrl
+          Component.onCompleted: {
+            if (root.logoUrl) {
+              setSource(root.logoUrl, {
+                color: Commons.Color.splashAccent,
+                background: Commons.Color.splashBackground,
+                phase: "settled"
+              })
+            }
+          }
           onLoaded: {
-            item.color = Qt.binding(() => Color.splashAccent)
-            item.background = Qt.binding(() => Color.splashBackground)
+            item.color = Qt.binding(() => Commons.Color.splashAccent)
+            item.background = Qt.binding(() => Commons.Color.splashBackground)
             item.phase = "settled"
             root.startFadeIfReady()
           }
