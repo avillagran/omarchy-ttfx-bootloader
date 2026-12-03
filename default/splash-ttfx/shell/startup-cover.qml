@@ -35,12 +35,16 @@ ShellRoot {
   // 95%, which only the reveal passes. The shell is often ready a second or
   // so after this shows, by when the bar is near 90%.
   readonly property real fakeProgress: {
-    const t = clock.elapsedTime / 0.5
-    return startProgress + (0.95 - startProgress) * (1 - (1 + t) * Math.exp(-t))
+    const t = clock.elapsedTime / 0.4
+    return startProgress + (0.90 - startProgress) * (1 - (1 + t) * Math.exp(-t))
   }
-  // How far the reveal has filled the rest of the bar.
+  // How far the reveal has filled the rest of the bar (non-TTFX fallback) and
+  // the explicit reveal progress for the two-stage TTFX finish (slow to 90%,
+  // crisp 90% -> 100% right into the reverse dissolve).
   property real finish: 0
-  readonly property real progress: fakeProgress + (1 - fakeProgress) * finish
+  property real revealProgress: 0
+  property bool ttfxBarFinishing: false
+  readonly property real progress: ttfxBarFinishing ? revealProgress : (fakeProgress + (1 - fakeProgress) * finish)
   property real coverOpacity: 1
   property real logoOpacity: 1
   property real barOpacity: 1
@@ -63,6 +67,11 @@ ShellRoot {
     revealing = true
     if (ttfxActive && !setupPicture && !Style.reduceMotion) {
       if (barShown) {
+        revealProgress = Math.min(Math.max(fakeProgress, startProgress), 0.99)
+        ttfxBarFinishing = true
+        barTo90.duration = revealProgress < 0.90
+          ? Style.duration(Math.max(180, Math.round((0.90 - revealProgress) * 1100)))
+          : 0
         barFinish.start()
       } else {
         beginTtfxReverse()
@@ -156,13 +165,26 @@ ShellRoot {
     running: !Style.reduceMotion
   }
 
-  NumberAnimation {
+  SequentialAnimation {
     id: barFinish
-    target: root
-    property: "finish"
-    to: 1
-    duration: Style.duration(180)
-    easing.type: Easing.OutQuad
+
+    NumberAnimation {
+      id: barTo90
+      target: root
+      property: "revealProgress"
+      to: 0.90
+      duration: Style.duration(400)
+      easing.type: Easing.InOutSine
+    }
+
+    NumberAnimation {
+      target: root
+      property: "revealProgress"
+      to: 1.0
+      duration: Style.duration(160)
+      easing.type: Easing.OutQuad
+    }
+
     onFinished: root.beginTtfxReverse()
   }
 
