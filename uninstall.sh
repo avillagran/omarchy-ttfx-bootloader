@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-archive=${OMARCHY_TTFX_ARCHIVE:-https://github.com/avillagran/omarchy-ttfx-bootloader/archive/73314121c941d386621fc28b14d09184a12bdda9.tar.gz}
-expected_sha256=${OMARCHY_TTFX_SHA256:-aa1c49946de7a724017360aa91c726cf27fa06a96844098ff5442355cd5d2e84}
+archive=${OMARCHY_TTFX_ARCHIVE:-https://github.com/avillagran/omarchy-ttfx-bootloader/archive/fa8123f8fab99819ad6bcfcda810b1e88441e0eb.tar.gz}
+expected_sha256=${OMARCHY_TTFX_SHA256:-89ed06cdee30644564533b4b1ff1c02acfb4acb4925c9c934f2e1ab3f407c844}
 tmp=$(mktemp -d "${TMPDIR:-/var/tmp}/omarchy-ttfx-bootloader.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
